@@ -37,6 +37,31 @@
 .dualLeg,.benefitRow { margin:10px 0; align-items:end; }
 .dualActions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
 @media(max-width:600px) { #dualForm .board { grid-template-columns:1fr; } }
+
+/* Keep the frequently edited fields visible and put optional inputs in disclosures. */
+.truckModes { gap:5px; margin-bottom:7px; }
+.truckModes button { padding:5px 8px; min-height:32px; }
+#dualForm { gap:6px; }
+#dualForm .board, #dualResult { gap:6px; }
+#dualForm .company { padding:8px 10px; border-radius:10px; }
+#dualForm h2 { font-size:15px; margin:0 0 4px; }
+#dualForm .fields { gap:4px 6px; }
+#dualForm label { font-size:12px; line-height:1.2; gap:2px; }
+#dualForm input, #dualForm select { min-height:32px; padding:3px 5px; border-radius:6px; }
+#dualForm button { min-height:32px; padding:4px 8px; }
+#dualForm .dualTimes { grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(64px,.75fr); margin-top:5px; }
+#dualForm details { margin:0; }
+#dualForm .company > details { margin-top:3px; }
+#dualForm details > summary { padding:4px 0; line-height:1.25; font-size:13px; }
+#dualForm .dualTravel { padding-block:4px; }
+#dualForm .dualTravel > summary { font-weight:600; }
+#dualForm .dualLeg { grid-template-columns:minmax(0,1fr) 84px 84px; margin:5px 0; align-items:center; }
+#dualForm .dualLeg > strong { grid-column:auto; line-height:1.2; overflow-wrap:anywhere; }
+#dualForm .dualActions { gap:5px; }
+#dualForm #dualStatus:empty, #dualForm #dualResult:empty { display:none; }
+#dualForm .amount { margin:0; font-size:clamp(20px,5vw,29px); }
+#dualForm .line { padding:3px 0; }
+#dualForm > p { margin:0; }
 </style></head><body><main>
 <section class="quick" aria-labelledby="quickTitle">
   <h1 id="quickTitle">🚚 Calculadora do caminhoneiro</h1>
@@ -80,14 +105,14 @@
   <form id="dualForm" hidden aria-label="Simulação de dois serviços">
     <section class="company">
       <div class="fields">
-        <label class="full">Cenários salvos<select id="dualProfiles"></select></label>
+        
         <label>Dias nos dois serviços / mês<input type="number" name="days" value="20" min="1" max="31" required></label>
         <label>Dias / semana<input type="number" name="week" value="5" min="1" max="7" required></label>
       </div>
     </section>
     <div class="board" id="dualJobs"></div>
-    <section class="company">
-      <h2>Deslocamento</h2>
+    <details class="company dualTravel">
+      <summary>Deslocamento</summary>
       <div class="fields">
         <label>Nome da casa<input name="homeName" value="Minha casa" maxlength="60"></label>
         <label>Entre os serviços<select name="route">
@@ -103,12 +128,18 @@
           <label>Gasolina (¥/L)<input name="fuelPrice" type="number" min="1" step="0.1" inputmode="decimal"></label>
         </div>
       </details>
-    </section>
+    </details>
     <div class="dualActions">
       <button class="primary" type="submit">Calcular o dia</button>
       <button id="dualSave" type="button">Salvar cenário</button>
     </div>
-    <label>Nome do cenário (opcional)<input name="scenarioName" maxlength="120" placeholder="Usa o nome das linhas"></label>
+    <details class="dualScenarios">
+      <summary>Cenários salvos</summary>
+      <div class="fields">
+        <label>Carregar<select id="dualProfiles"></select></label>
+        <label>Nome pra salvar<input name="scenarioName" maxlength="120" placeholder="Nome das linhas"></label>
+      </div>
+    </details>
     <div id="dualStatus" class="small" role="status"></div>
     <div id="dualResult" aria-live="polite"></div>
     <p class="small">A projeção usa os mesmos dias para ambos. Por hora, extras e adicional noturno são estimados por serviço. Diária e viagem usam os valores informados. Os totais são brutos.</p>
@@ -294,18 +325,20 @@ function setupTwoJobs() {
     const type = choice(grid, prefix + 'Type', 'Pagamento', [['hour', 'Por hora'], ['day', 'Por dia'], ['bin', 'Por viagem (便)']]);
     const rate = field(grid, prefix + 'Rate', 'Valor (¥)', 'number', { min: 1 });
     const trips = field(grid, prefix + 'Trips', 'Viagens por dia', 'number', { min: 1, max: 1000 });
-    field(grid, prefix + 'Start', 'Entrada', 'time');
-    field(grid, prefix + 'End', 'Saída', 'time');
-    field(grid, prefix + 'Pause', 'Pausa (min)', 'number', { value: 0, max: 1439 });
-    field(grid, prefix + 'Break', 'Início da pausa (opcional)', 'time');
+    const times = el('div', 'fields dualTimes');
+    field(times, prefix + 'Start', 'Entrada', 'time');
+    field(times, prefix + 'End', 'Saída', 'time');
+    field(times, prefix + 'Pause', 'Pausa (min)', 'number', { value: 0, max: 1439 });
     const detail = el('details');
-    const heading = el('summary', '', 'Benefícios');
+    const heading = el('summary', '', 'Benefícios e início da pausa');
+    const adjustments = el('div', 'fields');
+    field(adjustments, prefix + 'Break', 'Início da pausa (opcional)', 'time');
     const benefits = el('div');
     const add = el('button', '', '+ Benefício');
     add.type = 'button';
     add.onclick = () => addBenefit(benefits);
-    detail.append(heading, benefits, add);
-    card.append(grid, detail);
+    detail.append(heading, adjustments, benefits, add);
+    card.append(grid, times, detail);
     $('dualJobs').append(card);
     return { prefix, type, rate, trips, benefits, detail };
   });
