@@ -62,13 +62,22 @@
 #dualForm .amount { margin:0; font-size:clamp(20px,5vw,29px); }
 #dualForm .line { padding:3px 0; }
 #dualForm > p { margin:0; }
-.truckGarages { margin:6px 0; }
-.truckGarages > summary { font-size:14px; }
-.truckGarages h2 { margin:8px 0 4px; font-size:15px; }
+.truckGarages { margin:8px 0; }
+.truckGarages h2 { font-size:15px; margin:0 0 4px; }
+.truckGarages .garageEntry { margin:0; border-top:1px solid var(--border); }
+.truckGarages .garageEntry > summary { font-size:14px; font-weight:600; }
 .truckGarages address { font-style:normal; font-size:14px; overflow-wrap:anywhere; }
 .truckGarages address + address { margin-top:8px; }
-.truckGarages button { margin-top:3px; padding:5px 8px; }
-.truckGarages .garageActions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:5px; }
+.truckGarages address > div { color:#111; }
+.truckGarages address > div[lang=ja] { color:#454545; }
+.truckGarages .copyPill {
+  display:inline-flex; align-items:center; gap:6px; margin-top:4px;
+  min-height:32px; padding:4px 12px; border-radius:999px;
+  background:#eaf1fa; border-color:#c7d7eb; color:#174575; font-weight:600;
+}
+.truckGarages .copyPill::before { content:""; width:8px; height:10px; border:1px solid currentColor; border-radius:2px; box-shadow:2px -2px 0 -1px #eaf1fa, 2px -2px 0 currentColor; }
+.truckGarages .garageActions { margin:6px 0; }
+#garageCopyStatus { margin-inline-start:8px; font-size:12px; }
 </style></head><body><main>
 <section class="quick" aria-labelledby="quickTitle">
   <h1 id="quickTitle">🚚 Calculadora do caminhoneiro</h1>
@@ -151,59 +160,67 @@
     <div id="dualResult" aria-live="polite"></div>
     <p class="small">A projeção usa os mesmos dias para ambos. Por hora, extras e adicional noturno são estimados por serviço. Diária e viagem usam os valores informados. Os totais são brutos.</p>
   </form>
-  <details class="truckGarages quickForm">
-    <summary>Shakos · 4 locais</summary>
-    <h2>Meitou de Miyoshi</h2>
-    <address>
-      <div id="meitouAddressPt">Shako da Meitou Kyuso — Miyoshi<br>4-chome 2-13, Neuramachi, Miyoshi, Aichi, 470-0217, Japão</div>
-      <button type="button" data-copy-address="meitouAddressPt">Copiar em português</button>
-    </address>
-    <address>
-      <div id="meitouAddressJa" lang="ja">名東急送株式会社（三好車庫）<br>〒470-0217 愛知県みよし市根浦町4丁目2番地13</div>
-      <button type="button" data-copy-address="meitouAddressJa">Copiar em japonês</button>
-    </address>
-    <div class="garageActions">
-      <a href="https://www.google.com/maps/search/?api=1&amp;query=名東急送株式会社+愛知県みよし市根浦町4丁目2番地13" target="_blank" rel="noopener">Abrir no Google Maps</a>
-    </div>
-    <h2>Double E — Toyota</h2>
-    <address>
-      <div id="doubleEAddressPt">Double E — filial de Toyota<br>13-3 Nishisumiyoshi, Tsutsumicho, Toyota, Aichi, 473-0932, Japão</div>
-      <button type="button" data-copy-address="doubleEAddressPt">Copiar em português</button>
-    </address>
-    <address>
-      <div id="doubleEAddressJa" lang="ja">ダブルイー株式会社 豊田営業所<br>〒473-0932 愛知県豊田市堤町西住吉13-3</div>
-      <button type="button" data-copy-address="doubleEAddressJa">Copiar em japonês</button>
-    </address>
-    <div class="garageActions">
-      <a href="https://www.google.com/maps/search/?api=1&amp;query=ダブルイー株式会社豊田営業所" target="_blank" rel="noopener">Abrir o pin no Google Maps</a>
-    </div>
-    <p class="small">A filial está listada no nº 13-3. A vaga informa o nº 17 na mesma região. Para o trajeto, use o pin da filial.</p>
-    <h2>Zenkou — Toyota (Jōsui)</h2>
-    <address>
-      <div id="zenkouAddressPt">Zenkou — shako de Toyota (Jōsui)<br>1-48 Ibobara, Jōsuichō, Toyota, Aichi, 470-0343, Japão</div>
-      <button type="button" data-copy-address="zenkouAddressPt">Copiar em português</button>
-    </address>
-    <address>
-      <div id="zenkouAddressJa" lang="ja">株式会社善光 豊田支店<br>〒470-0343 愛知県豊田市浄水町伊保原1番48</div>
-      <button type="button" data-copy-address="zenkouAddressJa">Copiar em japonês</button>
-    </address>
-    <div class="garageActions">
-      <a href="https://www.google.com/maps/search/?api=1&amp;query=Zenkou善光+愛知県豊田市浄水町伊保原1番48" target="_blank" rel="noopener">Abrir no Google Maps</a>
-    </div>
-    <h2>NTK — Toyota (Maedachō)</h2>
-    <address>
-      <div id="ntkAddressPt">NTK — shako de Toyota (Maedachō)<br>6-chome 19-3, Maedachō, Toyota, Aichi, 471-0874, Japão</div>
-      <button type="button" data-copy-address="ntkAddressPt">Copiar em português</button>
-    </address>
-    <address>
-      <div id="ntkAddressJa" lang="ja">NTK株式会社 車庫<br>〒471-0874 愛知県豊田市前田町6丁目19-3</div>
-      <button type="button" data-copy-address="ntkAddressJa">Copiar em japonês</button>
-    </address>
-    <div class="garageActions">
-      <a href="https://www.google.com/maps/search/?api=1&amp;query=NTK+愛知県豊田市前田町6丁目19-3" target="_blank" rel="noopener">Abrir no Google Maps</a>
-    </div>
+  <section class="truckGarages quickForm" aria-labelledby="garageTitle">
+    <h2 id="garageTitle">Shakos · 4 locais</h2>
+    <details class="garageEntry">
+      <summary>Meitou de Miyoshi</summary>
+      <address>
+        <div id="meitouAddressPt">Shako da Meitou Kyuso — Miyoshi<br>4-chome 2-13, Neuramachi, Miyoshi, Aichi, 470-0217, Japão</div>
+        <button class="copyPill" type="button" data-copy-address="meitouAddressPt">Copiar em português</button>
+      </address>
+      <address>
+        <div id="meitouAddressJa" lang="ja">名東急送株式会社（三好車庫）<br>〒470-0217 愛知県みよし市根浦町4丁目2番地13</div>
+        <button class="copyPill" type="button" data-copy-address="meitouAddressJa">Copiar em japonês</button>
+      </address>
+      <div class="garageActions">
+        <a href="https://www.google.com/maps/search/?api=1&amp;query=名東急送株式会社+愛知県みよし市根浦町4丁目2番地13" target="_blank" rel="noopener">Abrir no Google Maps</a>
+      </div>
+    </details>
+    <details class="garageEntry">
+      <summary>Double E — Toyota</summary>
+      <address>
+        <div id="doubleEAddressPt">Double E — filial de Toyota<br>13-3 Nishisumiyoshi, Tsutsumicho, Toyota, Aichi, 473-0932, Japão</div>
+        <button class="copyPill" type="button" data-copy-address="doubleEAddressPt">Copiar em português</button>
+      </address>
+      <address>
+        <div id="doubleEAddressJa" lang="ja">ダブルイー株式会社 豊田営業所<br>〒473-0932 愛知県豊田市堤町西住吉13-3</div>
+        <button class="copyPill" type="button" data-copy-address="doubleEAddressJa">Copiar em japonês</button>
+      </address>
+      <div class="garageActions">
+        <a href="https://www.google.com/maps/search/?api=1&amp;query=ダブルイー株式会社豊田営業所" target="_blank" rel="noopener">Abrir o pin no Google Maps</a>
+      </div>
+      <p class="small">A filial está listada no nº 13-3. A vaga informa o nº 17 na mesma região. Para o trajeto, use o pin da filial.</p>
+    </details>
+    <details class="garageEntry">
+      <summary>Zenkou — Toyota (Jōsui)</summary>
+      <address>
+        <div id="zenkouAddressPt">Zenkou — shako de Toyota (Jōsui)<br>1-48 Ibobara, Jōsuichō, Toyota, Aichi, 470-0343, Japão</div>
+        <button class="copyPill" type="button" data-copy-address="zenkouAddressPt">Copiar em português</button>
+      </address>
+      <address>
+        <div id="zenkouAddressJa" lang="ja">株式会社善光 豊田支店<br>〒470-0343 愛知県豊田市浄水町伊保原1番48</div>
+        <button class="copyPill" type="button" data-copy-address="zenkouAddressJa">Copiar em japonês</button>
+      </address>
+      <div class="garageActions">
+        <a href="https://www.google.com/maps/search/?api=1&amp;query=Zenkou善光+愛知県豊田市浄水町伊保原1番48" target="_blank" rel="noopener">Abrir no Google Maps</a>
+      </div>
+    </details>
+    <details class="garageEntry">
+      <summary>NTK — Toyota (Maedachō)</summary>
+      <address>
+        <div id="ntkAddressPt">NTK — shako de Toyota (Maedachō)<br>6-chome 19-3, Maedachō, Toyota, Aichi, 471-0874, Japão</div>
+        <button class="copyPill" type="button" data-copy-address="ntkAddressPt">Copiar em português</button>
+      </address>
+      <address>
+        <div id="ntkAddressJa" lang="ja">NTK株式会社 車庫<br>〒471-0874 愛知県豊田市前田町6丁目19-3</div>
+        <button class="copyPill" type="button" data-copy-address="ntkAddressJa">Copiar em japonês</button>
+      </address>
+      <div class="garageActions">
+        <a href="https://www.google.com/maps/search/?api=1&amp;query=NTK+愛知県豊田市前田町6丁目19-3" target="_blank" rel="noopener">Abrir no Google Maps</a>
+      </div>
+    </details>
     <span id="garageCopyStatus" role="status"></span>
-  </details>
+  </section>
   <a href="./">‹ Voltar ao Japan Finance</a>
 </section>
 <details class="quickMore" id="proposalTools">
