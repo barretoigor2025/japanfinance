@@ -62,6 +62,12 @@
 #dualForm .amount { margin:0; font-size:clamp(20px,5vw,29px); }
 #dualForm .line { padding:3px 0; }
 #dualForm > p { margin:0; }
+.truckGarages { margin:6px 0; }
+.truckGarages > summary { font-size:14px; }
+.truckGarages address { font-style:normal; font-size:14px; overflow-wrap:anywhere; }
+.truckGarages address + address { margin-top:8px; }
+.truckGarages button { margin-top:3px; padding:5px 8px; }
+.truckGarages .garageActions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:5px; }
 </style></head><body><main>
 <section class="quick" aria-labelledby="quickTitle">
   <h1 id="quickTitle">🚚 Calculadora do caminhoneiro</h1>
@@ -144,6 +150,21 @@
     <div id="dualResult" aria-live="polite"></div>
     <p class="small">A projeção usa os mesmos dias para ambos. Por hora, extras e adicional noturno são estimados por serviço. Diária e viagem usam os valores informados. Os totais são brutos.</p>
   </form>
+  <details class="truckGarages quickForm">
+    <summary>Shakos · Meitou de Miyoshi</summary>
+    <address>
+      <div id="meitouAddressPt">Shako da Meitou Kyuso — Miyoshi<br>4-chome 2-13, Neuramachi, Miyoshi, Aichi, 470-0217, Japão</div>
+      <button type="button" data-copy-address="meitouAddressPt">Copiar em português</button>
+    </address>
+    <address>
+      <div id="meitouAddressJa" lang="ja">名東急送株式会社（三好車庫）<br>〒470-0217 愛知県みよし市根浦町4丁目2番地13</div>
+      <button type="button" data-copy-address="meitouAddressJa">Copiar em japonês</button>
+    </address>
+    <div class="garageActions">
+      <a href="https://www.google.com/maps/search/?api=1&amp;query=名東急送株式会社+愛知県みよし市根浦町4丁目2番地13" target="_blank" rel="noopener">Abrir no Google Maps</a>
+      <span id="garageCopyStatus" role="status"></span>
+    </div>
+  </details>
   <a href="./">‹ Voltar ao Japan Finance</a>
 </section>
 <details class="quickMore" id="proposalTools">
@@ -170,6 +191,24 @@ for(let d=0;d<days;d++){if(d%week===0)weekNormal=0;let k=c.mode==='both'?(Math.f
 let workPay=totals.base+totals.extra+totals.nightPay;if(c.payment==='bin'){if(!Number.isFinite(Number(c.bins))||Number(c.bins)<=0||!Number.isInteger(Number(c.bins))||Number(c.bins)>1000||!Number.isFinite(Number(c.binRate))||Number(c.binRate)<=0)throw Error('Informe viagens por dia e valor por viagem.');workPay=Number(c.bins)*Number(c.binRate)*days;totals.base=workPay;totals.extra=0;totals.nightPay=0}return {...totals,rows,shifts,days,week,workPay,effective:workPay/(totals.work/60),binCount:c.payment==='bin'?Number(c.bins)*days:0,gross:workPay+teate,daily:workPay/days,weekly:workPay/days*week,annual:(workPay+teate)*12+Number(c.bonus)*Number(c.frequency)}}
 window.truckerCompare={calc,shift,fresh};
 function el(tag,cls,text){let e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e}
+for (const button of document.querySelectorAll('[data-copy-address]')) {
+  button.addEventListener('click', async () => {
+    const address = $(button.dataset.copyAddress);
+    const status = $('garageCopyStatus');
+    status.textContent = '';
+    try {
+      await navigator.clipboard.writeText(address.innerText);
+      status.textContent = 'Endereço copiado.';
+    } catch {
+      const selection = window.getSelection();
+      const range = document.createRange();
+      range.selectNodeContents(address);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      status.textContent = 'Texto selecionado para copiar.';
+    }
+  });
+}
 function setupQuickCalculator() {
   const form = $('quickForm');
   const fields = form.elements;
