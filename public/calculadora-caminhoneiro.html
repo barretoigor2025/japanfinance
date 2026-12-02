@@ -22,10 +22,29 @@
 .quickMore > summary { font-size: 13px; }
 .quickMore[open] > summary { margin: 8px 0; }
 @media print { .quickMore[open] { display: block; } }
+
+.truckModes { display:flex; gap:8px; margin:0 0 12px; }
+.truckModes button { flex:1; font-size:14px; }
+.truckModes button[aria-pressed=true] { background:#e5f4ec; border-color:#9bc8b0; color:#155c3c; font-weight:600; }
+#dualForm { display:grid; gap:14px; margin:0 0 14px; }
+#dualForm h2 { margin-bottom:10px; }
+#dualForm label, #dualForm summary { font-size:14px; }
+#dualForm input, #dualForm select { font-size:16px; padding:8px; }
+#dualForm button { font-size:14px; }
+#dualForm .line, #dualForm .small { font-size:13px; }
+#dualForm .board { grid-template-columns:repeat(2,minmax(0,1fr)); }
+#dualResult { display:grid; gap:10px; }
+.dualLeg,.benefitRow { margin:10px 0; align-items:end; }
+.dualActions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+@media(max-width:600px) { #dualForm .board { grid-template-columns:1fr; } }
 </style></head><body><main>
 <section class="quick" aria-labelledby="quickTitle">
   <h1 id="quickTitle">🚚 Calculadora do caminhoneiro</h1>
-  <form class="quickForm" id="quickForm" aria-label="Cálculo de salário por hora">
+  <nav class="truckModes" aria-label="Modo da calculadora">
+  <button type="button" data-truck-mode="quick" aria-pressed="true">Por hora</button>
+  <button type="button" data-truck-mode="dual" aria-pressed="false">Dois serviços</button>
+</nav>
+<form class="quickForm" id="quickForm" aria-label="Cálculo de salário por hora">
     <div class="fields">
       <label>Salário por hora (¥)<input type="number" name="rate" min="1" max="100000" step="1" inputmode="numeric" required></label>
       <label>Turno<select name="mode">
@@ -57,6 +76,42 @@
         <label>Dias por mês<input type="number" name="days" min="1" max="31" step="1" inputmode="numeric" required></label>
       </div>
     </details>
+  </form>
+  <form id="dualForm" hidden aria-label="Simulação de dois serviços">
+    <section class="company">
+      <div class="fields">
+        <label class="full">Cenários salvos<select id="dualProfiles"></select></label>
+        <label>Dias nos dois serviços / mês<input type="number" name="days" value="20" min="1" max="31" required></label>
+        <label>Dias / semana<input type="number" name="week" value="5" min="1" max="7" required></label>
+      </div>
+    </section>
+    <div class="board" id="dualJobs"></div>
+    <section class="company">
+      <h2>Deslocamento</h2>
+      <div class="fields">
+        <label>Nome da casa<input name="homeName" value="Minha casa" maxlength="60"></label>
+        <label>Entre os serviços<select name="route">
+          <option value="direct">Ir direto</option>
+          <option value="home">Voltar pra casa</option>
+        </select></label>
+      </div>
+      <div id="dualLegs"></div>
+      <details>
+        <summary>Estimar gasto de gasolina</summary>
+        <div class="fields">
+          <label>Consumo (km/L)<input name="consumption" type="number" min="0.1" step="0.1" inputmode="decimal"></label>
+          <label>Gasolina (¥/L)<input name="fuelPrice" type="number" min="1" step="0.1" inputmode="decimal"></label>
+        </div>
+      </details>
+    </section>
+    <div class="dualActions">
+      <button class="primary" type="submit">Calcular o dia</button>
+      <button id="dualSave" type="button">Salvar cenário</button>
+    </div>
+    <label>Nome do cenário (opcional)<input name="scenarioName" maxlength="120" placeholder="Usa o nome das linhas"></label>
+    <div id="dualStatus" class="small" role="status"></div>
+    <div id="dualResult" aria-live="polite"></div>
+    <p class="small">A projeção usa os mesmos dias para ambos. Por hora, extras e adicional noturno são estimados por serviço. Diária e viagem usam os valores informados. Os totais são brutos.</p>
   </form>
   <a href="./">‹ Voltar ao Japan Finance</a>
 </section>
@@ -154,6 +209,284 @@ function setupQuickCalculator() {
   update();
 }
 
+function twoJobPay(job, days, week) {
+  const { schedule, type, rate, trips, benefits } = job;
+  const pay = calc({
+    ...fresh(),
+    mode: 'day',
+    dayStart: schedule.start,
+    dayEnd: schedule.end,
+    dayPause: schedule.pause,
+    dayBreak: schedule.breakStart || '12:00',
+    dayCustom: Boolean(schedule.breakStart),
+    days,
+    week,
+    rate: type === 'hour' ? rate : 1,
+    payment: type === 'hour' ? 'hour' : 'bin',
+    bins: type === 'day' ? 1 : trips,
+    binRate: rate,
+  });
+  const benefitTotal = benefits.reduce((total, benefit) => total + benefit.amount * (benefit.period === 'day' ? days : 1), 0);
+  return { ...pay, benefitTotal, combined: pay.workPay + benefitTotal };
+}
+
+function twoJobTravel(route, legs, first, second) {
+  const used = route === 'direct'
+    ? [legs.homeFirst, legs.between, legs.secondHome]
+    : [legs.homeFirst, legs.firstHome, legs.homeSecond, legs.secondHome];
+  const km = used.reduce((total, leg) => total + leg.km, 0);
+  const minutes = used.reduce((total, leg) => total + leg.minutes, 0);
+  const gap = (second.start - first.start + 1440) % 1440 - (first.end - first.start);
+  const transfer = route === 'direct' ? legs.between.minutes : legs.firstHome.minutes + legs.homeSecond.minutes;
+  return { km, minutes, gap, available: gap - transfer };
+}
+
+function setupTwoJobs() {
+  const form = $('dualForm');
+  const output = $('dualResult');
+  const status = $('dualStatus');
+  const key = 'japanfinance-two-jobs-v1';
+  const profiles = $('dualProfiles');
+  const fields = form.elements;
+  let saved = [];
+  try {
+    const stored = JSON.parse(localStorage.getItem(key));
+    if (Array.isArray(stored)) saved = stored;
+  } catch {}
+
+  function field(parent, name, label, type, options = {}) {
+    const values = { [name]: options.value ?? '' };
+    const control = input(parent, values, name, label, type, options);
+    control.name = name;
+    if (type === 'number') control.inputMode = options.step < 1 ? 'decimal' : 'numeric';
+    return control;
+  }
+
+  function choice(parent, name, label, options) {
+    select(parent, { [name]: options[0][0] }, name, label, options);
+    const control = parent.lastElementChild.querySelector('select');
+    control.name = name;
+    return control;
+  }
+
+  function addBenefit(container, item = {}) {
+    const row = el('div', 'fields benefitRow');
+    field(row, 'benefitName', 'Benefício', 'text', { value: item.name }).placeholder = 'Gasolina, moradia…';
+    field(row, 'benefitAmount', 'Valor (¥)', 'number', { value: item.amount });
+    choice(row, 'benefitPeriod', 'Frequência', [['month', 'Por mês'], ['day', 'Por dia']]).value = item.period ?? 'month';
+    const remove = el('button', '', 'Remover');
+    remove.type = 'button';
+    remove.onclick = () => {
+      row.remove();
+      output.replaceChildren();
+    };
+    row.append(remove);
+    container.append(row);
+  }
+
+  const jobs = [0, 1].map(index => {
+    const prefix = 'job' + index;
+    const card = el('section', 'company');
+    card.append(el('h2', '', 'Serviço ' + (index + 1)));
+    const grid = el('div', 'fields');
+    field(grid, prefix + 'Company', 'Empresa / garagem', 'text').placeholder = index ? 'Tokai Logistics' : 'WE';
+    field(grid, prefix + 'Line', 'Nome da linha', 'text').placeholder = index ? 'Tahara' : 'Kimura + Kondo';
+    const type = choice(grid, prefix + 'Type', 'Pagamento', [['hour', 'Por hora'], ['day', 'Por dia'], ['bin', 'Por viagem (便)']]);
+    const rate = field(grid, prefix + 'Rate', 'Valor (¥)', 'number', { min: 1 });
+    const trips = field(grid, prefix + 'Trips', 'Viagens por dia', 'number', { min: 1, max: 1000 });
+    field(grid, prefix + 'Start', 'Entrada', 'time');
+    field(grid, prefix + 'End', 'Saída', 'time');
+    field(grid, prefix + 'Pause', 'Pausa (min)', 'number', { value: 0, max: 1439 });
+    field(grid, prefix + 'Break', 'Início da pausa (opcional)', 'time');
+    const detail = el('details');
+    const heading = el('summary', '', 'Benefícios');
+    const benefits = el('div');
+    const add = el('button', '', '+ Benefício');
+    add.type = 'button';
+    add.onclick = () => addBenefit(benefits);
+    detail.append(heading, benefits, add);
+    card.append(grid, detail);
+    $('dualJobs').append(card);
+    return { prefix, type, rate, trips, benefits, detail };
+  });
+
+  const legs = [
+    ['homeFirst', 'casa', 0],
+    ['between', 0, 1, 'direct'],
+    ['firstHome', 0, 'casa', 'home'],
+    ['homeSecond', 'casa', 1, 'home'],
+    ['secondHome', 1, 'casa'],
+  ].map(([id, from, to, route]) => {
+    const row = el('div', 'fields dualLeg');
+    const title = el('strong', 'full');
+    row.append(title);
+    const km = field(row, id + 'Km', 'Distância (km)', 'number', { max: 10000, step: .1 });
+    const minutes = field(row, id + 'Min', 'Tempo (min)', 'number', { max: 1439 });
+    $('dualLegs').append(row);
+    return { row, title, id, from, to, route, km, minutes };
+  });
+
+  function sync() {
+    for (const job of jobs) {
+      job.trips.parentElement.hidden = job.type.value !== 'bin';
+      job.rate.parentElement.firstChild.textContent = ({ hour: '¥ por hora', day: '¥ por dia', bin: '¥ por viagem' })[job.type.value];
+    }
+    const place = index => index === 'casa' ? fields.homeName.value.trim() || 'Minha casa'
+      : fields[jobs[index].prefix + 'Company'].value.trim() || 'Serviço ' + (index + 1);
+    for (const leg of legs) {
+      leg.title.textContent = place(leg.from) + ' → ' + place(leg.to);
+      leg.row.hidden = Boolean(leg.route && leg.route !== fields.route.value);
+      leg.km.disabled = leg.minutes.disabled = leg.row.hidden;
+    }
+  }
+
+  function snapshot() {
+    const values = Object.fromEntries([...form.querySelectorAll('input[name], select[name]')]
+      .filter(control => !control.closest('.benefitRow'))
+      .map(control => [control.name, control.value]));
+    const benefits = jobs.map(job => [...job.benefits.children].map(row => ({
+      name: row.querySelector('[name=benefitName]').value.trim(),
+      amount: row.querySelector('[name=benefitAmount]').value,
+      period: row.querySelector('[name=benefitPeriod]').value,
+    })).filter(item => item.name || item.amount !== ''));
+    return { values, benefits };
+  }
+
+  function refreshProfiles(selected = '') {
+    profiles.replaceChildren(new Option('Carregar cenário salvo…', ''));
+    for (const profile of saved) profiles.add(new Option(profile.name, profile.name));
+    profiles.value = selected;
+  }
+
+  profiles.onchange = () => {
+    const profile = saved.find(item => item.name === profiles.value);
+    if (!profile) return;
+    for (const [name, value] of Object.entries(profile.values)) {
+      const control = fields.namedItem(name);
+      if (control) control.value = value;
+    }
+    jobs.forEach((job, index) => {
+      job.benefits.replaceChildren();
+      profile.benefits[index].forEach(item => addBenefit(job.benefits, item));
+      job.detail.open = Boolean(job.benefits.children.length);
+    });
+    fields.scenarioName.value = profile.name;
+    output.replaceChildren();
+    status.textContent = 'Cenário carregado.';
+    sync();
+  };
+
+  $('dualSave').onclick = () => {
+    const name = fields.scenarioName.value.trim() || jobs
+      .map(job => fields[job.prefix + 'Line'].value.trim() || fields[job.prefix + 'Company'].value.trim())
+      .filter(Boolean).join(' + ') || 'Meus dois serviços';
+    try {
+      const next = [...saved.filter(item => item.name !== name), { name, ...snapshot() }];
+      localStorage.setItem(key, JSON.stringify(next));
+      saved = next;
+      fields.scenarioName.value = name;
+      refreshProfiles(name);
+      status.textContent = 'Cenário salvo neste navegador.';
+    } catch {
+      status.textContent = 'Não foi possível salvar neste navegador.';
+    }
+  };
+
+  function calculate(event) {
+    event.preventDefault();
+    output.replaceChildren();
+    const { values, benefits } = snapshot();
+    const days = Number(values.days);
+    const week = Number(values.week);
+    const results = [];
+    try {
+      if (!days || !week) throw Error('Preencha os dias por mês e por semana.');
+      for (const [index, job] of jobs.entries()) {
+        const get = name => values[job.prefix + name];
+        const title = [get('Company').trim(), get('Line').trim()].filter(Boolean).join(' · ') || 'Serviço ' + (index + 1);
+        const type = get('Type');
+        if (!Number(get('Rate')) || (type === 'bin' && !Number(get('Trips')))) throw Error('Preencha o pagamento de ' + title + '.');
+        const extras = benefits[index].map(item => ({ ...item, amount: Number(item.amount) }));
+        const pay = twoJobPay({
+          type,
+          rate: Number(get('Rate')),
+          trips: Number(get('Trips')),
+          schedule: { start: get('Start'), end: get('End'), pause: get('Pause'), breakStart: get('Break') },
+          benefits: extras,
+        }, days, week);
+        results.push({ title, type, pay, extras });
+      }
+      const combined = results.reduce((total, { pay }) => total + pay.combined, 0);
+      const workMinutes = results.reduce((total, { pay }) => total + pay.work, 0);
+      const totalCard = el('section', 'company');
+      totalCard.append(el('h2', '', 'Total dos dois serviços'), el('div', 'amount', yen(combined / days) + ' / dia'));
+      line(totalCard, 'Bruto por mês com benefícios', yen(combined));
+      line(totalCard, 'Horas trabalhadas por dia', hm(workMinutes / days));
+      line(totalCard, 'Benefícios dos dois serviços / mês', yen(results.reduce((sum, { pay }) => sum + pay.benefitTotal, 0)));
+      const travel = twoJobTravel(values.route, Object.fromEntries(legs.map(leg => [leg.id, {
+        km: Number(leg.km.value), minutes: Number(leg.minutes.value),
+      }])), results[0].pay.shifts.day, results[1].pay.shifts.day);
+      const activeLegs = legs.filter(leg => !leg.row.hidden);
+      const allKm = activeLegs.every(leg => leg.km.value !== '');
+      const allMinutes = activeLegs.every(leg => leg.minutes.value !== '');
+      const kms = value => value.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' km';
+      line(totalCard, 'Distância por dia / mês', allKm ? kms(travel.km) + ' / ' + kms(travel.km * days) : 'Preencha os km de cada trecho');
+      line(totalCard, 'Tempo de deslocamento por dia', allMinutes ? hm(travel.minutes) : 'Preencha os minutos de cada trecho');
+      line(totalCard, 'Intervalo entre serviços', travel.gap < 0 ? 'Turnos sobrepostos' : hm(travel.gap));
+      const transferFilled = activeLegs.slice(1, -1).every(leg => leg.minutes.value !== '');
+      if (travel.gap >= 0 && transferFilled) {
+        line(totalCard, values.route === 'home' ? 'Tempo em casa entre serviços' : 'Tempo livre entre serviços',
+          travel.available >= 0 ? hm(travel.available) : 'Faltam ' + hm(-travel.available) + ' para chegar');
+      }
+      if (allKm && Number(values.consumption) > 0 && Number(values.fuelPrice) > 0) {
+        const fuel = travel.km / Number(values.consumption) * Number(values.fuelPrice);
+        line(totalCard, 'Gasto estimado de gasolina por dia / mês', yen(fuel) + ' / ' + yen(fuel * days));
+        line(totalCard, 'Total mensal após gasolina, antes dos descontos', yen(combined - fuel * days));
+      }
+      output.append(totalCard);
+      const breakdown = el('div', 'board');
+      for (const { title, type, pay, extras } of results) {
+        const card = el('section', 'company');
+        card.append(el('h2', '', title), el('div', 'amount', yen(pay.daily) + ' / dia'));
+        line(card, 'Horas trabalhadas por dia', hm(pay.work / days));
+        line(card, 'Valor efetivo por hora, sem benefícios', yen(pay.effective));
+        line(card, 'Bruto do trabalho / mês', yen(pay.workPay));
+        if (type === 'hour') {
+          line(card, 'Adicional de horas extras / mês', yen(pay.extra));
+          line(card, 'Adicional noturno / mês', yen(pay.nightPay));
+        }
+        for (const item of extras) line(card, (item.name || 'Benefício') + (item.period === 'day' ? ' / dia' : ' / mês'), yen(item.amount));
+        line(card, 'Bruto mensal com benefícios', yen(pay.combined));
+        line(card, 'Média diária com benefícios', yen(pay.combined / days));
+        breakdown.append(card);
+      }
+      output.append(breakdown);
+    } catch (error) {
+      output.append(el('p', 'error', error.message));
+    }
+  }
+
+  form.oninput = () => {
+    output.replaceChildren();
+    status.textContent = '';
+    sync();
+  };
+  form.onsubmit = calculate;
+  refreshProfiles();
+  sync();
+
+  for (const button of document.querySelectorAll('[data-truck-mode]')) {
+    button.onclick = () => {
+      const dual = button.dataset.truckMode === 'dual';
+      $('dualForm').hidden = !dual;
+      $('quickForm').hidden = $('proposalTools').hidden = dual;
+      for (const option of document.querySelectorAll('[data-truck-mode]')) {
+        option.setAttribute('aria-pressed', String(option === button));
+      }
+    };
+  }
+}
+
 function input(parent,c,field,label,type='number',opts={}){let l=el('label',opts.full?'full':'',label),i=document.createElement('input');i.type=type;i.value=c[field];i.dataset.field=field;i.setAttribute('aria-label',label);if(type==='number'){i.min=opts.min??0;i.max=opts.max??10000000;i.step=opts.step??1}if(type==='text')i.maxLength=60;l.append(i);parent.append(l);return i}
 function select(parent,c,field,label,options,full=false){let l=el('label',full?'full':'',label),s=document.createElement('select');s.dataset.field=field;for(let [v,t]of options){let o=el('option','',t);o.value=v;s.append(o)}s.value=c[field];l.append(s);parent.append(l)}
 function line(parent,label,value){let r=el('div','line');r.dataset.align='line-'+label;r.append(el('span','',label),el('strong','',value));parent.append(r)}
@@ -175,5 +508,5 @@ function refresh(){options();let base=result('baseline',state.baseline);result('
 // Replacing nodes removes old listeners when the selected proposal changes.
 function mount(){for(let id of ['baseline','offer']){let old=$(id),node=old.cloneNode(false);old.replaceWith(node)}build('baseline',state.baseline,true);build('offer',state.offers[state.active],false);refresh()}
 function activate(i){state.active=Number(i);mount()}
-$('selected').onchange=e=>activate(e.target.value);$('basis').onchange=e=>{state.basis=e.target.value;refresh()};$('add').onclick=()=>{if(state.offers.length>=20){$('saved').textContent='Limite de 20 propostas neste navegador.';return}let c=fresh(`Proposta ${state.offers.length+1}`);state.offers.push(c);state.active=state.offers.length-1;mount()};$('print').onclick=()=>window.print();$('proposalTools').addEventListener('toggle',align);setupQuickCalculator();mount();
+$('selected').onchange=e=>activate(e.target.value);$('basis').onchange=e=>{state.basis=e.target.value;refresh()};$('add').onclick=()=>{if(state.offers.length>=20){$('saved').textContent='Limite de 20 propostas neste navegador.';return}let c=fresh(`Proposta ${state.offers.length+1}`);state.offers.push(c);state.active=state.offers.length-1;mount()};$('print').onclick=()=>window.print();$('proposalTools').addEventListener('toggle',align);setupQuickCalculator();setupTwoJobs();mount();
 </script></body></html>
