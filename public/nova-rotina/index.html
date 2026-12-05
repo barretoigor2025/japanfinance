@@ -7,19 +7,41 @@
 *{box-sizing:border-box}body{margin:0;background:#eef2f3;color:#172927;font:16px system-ui,sans-serif}main{max-width:920px;margin:auto;padding:24px 16px}header{background:#123e37;color:white;border-radius:20px;padding:22px}h1{margin:0;font-size:32px}h2{margin:0;font-size:18px}p{margin:8px 0}header p{color:#bfe4d6}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin:14px 0}.card,details{background:#fff;border:1px solid #d4dfdc;border-radius:16px;padding:16px}.route{border-top:4px solid #16806c}.muted,small{color:#496460}.metrics{font-weight:750;font-size:22px;margin:12px 0}label{display:block;font-size:14px;margin:8px 0}input{min-width:0;max-width:100%;padding:8px;border:1px solid #829994;border-radius:8px;font:inherit;color:inherit}input[type=text],input[type=password]{width:100%}input[type=number]{width:88px}.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}a,button{display:inline-block;color:#075d4e;padding:8px 0;font:inherit;font-weight:650}button{background:#116450;color:#fff;border:0;border-radius:9px;padding:9px 14px;cursor:pointer}button:disabled{opacity:.6}summary{cursor:pointer;font-weight:650}.warn{color:#922d22}
 
 body{background:#f0f4f2}main{max-width:700px;padding:14px 12px}header{padding:12px 16px;border-radius:14px}h1{font-size:24px}header p{font-size:13px;margin:3px 0}.toolbar{margin:9px 0;gap:6px 10px}.toolbar button{font-size:13px;padding:7px 10px}.toolbar small{font-size:11px}.flow{list-style:none;padding:0;margin:0}.stop{display:grid;grid-template-columns:1fr auto;align-items:center;gap:3px 10px;background:white;border:1px solid #cbdad4;border-radius:12px;padding:7px 11px}.stop h2{font-size:15px}.stop small{font-size:11px;display:block}.stop .hours{font-size:12px;font-weight:750;text-align:right;white-space:nowrap}.hours span{display:block}.leg{position:relative;min-height:29px;display:flex;align-items:center;gap:8px;padding:2px 0 2px 30px;font-size:12px;color:#325852}.leg:before{content:'';position:absolute;left:15px;top:0;bottom:0;border-left:2px solid #19816c}.leg:after{content:'';position:absolute;left:12px;bottom:2px;width:6px;height:6px;border-right:2px solid #19816c;border-bottom:2px solid #19816c;transform:rotate(45deg)}.leg a{padding:4px 0;font-size:12px}.leg .metrics{margin:0;font-size:12px}.leg .source{font-size:10px}.overview{margin:8px 0;padding:8px 11px;font-size:12px}.overview p{margin:3px 0}.settings{margin-top:8px;font-size:13px;padding:9px 11px}.settings .grid{margin:8px 0;gap:7px}.settings .card{padding:8px}@media(max-width:375px){.stop{padding:7px;gap:2px 6px}.stop h2{font-size:13px}.stop .hours{font-size:11px}.stop small{font-size:10px}}
+
+.flow.cycle{position:relative;height:320px;margin:6px auto;max-width:520px;isolation:isolate}
+.cycle .stop,.cycle .leg{position:absolute;z-index:1}
+.cycle .stop{display:block;width:43%;padding:7px 8px;text-align:center;border-radius:16px}
+.cycle .stop .hours{text-align:center;margin-top:3px;font-variant-numeric:tabular-nums}
+.cycle .stop h2{font-size:14px}.cycle .stop small{font-size:10px}
+.cycle .home{top:0;left:50%;transform:translateX(-50%)}
+.cycle .pinto{top:54%;right:0}.cycle .double{top:54%;left:0}
+.cycle .leg{width:45%;display:block;text-align:center;padding:3px 0;line-height:1.25;min-height:0}
+.cycle .leg:before,.cycle .leg:after{content:none}
+.cycle .leg .metrics{display:block;font-size:12px}.cycle .leg .source{display:none}
+.cycle .leg a{padding:3px 6px;font-size:11px}
+.cycle #leg0{right:0;top:33%}.cycle #leg2{left:0;top:33%}
+.cycle #leg1{bottom:0;left:50%;transform:translateX(-50%);width:60%}
+.cycle-arrows{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
 </style>
 <main>
 <header><h1>NovaRotina</h1><p>Hanazawa-chō → Pinto → Double E → Hanazawa-chō</p></header>
 <div class="row toolbar"><button id="refresh">Atualizar trânsito</button><small id="status" role="status"></small></div>
-<ol class="flow" aria-label="Fluxograma do roteiro">
-  <li class="stop"><div><h2>Casa · Hanazawa-chō</h2><small>Partida</small></div><div class="hours" id="departHome"></div></li>
-  <li class="leg" id="leg0"></li>
-  <li class="stop"><div><h2>Estacionamento da Pinto</h2><small lang="ja">豊田市保見町井ノ口37</small></div><div class="hours" id="timesPinto"></div></li>
-  <li class="leg" id="leg1"></li>
-  <li class="stop"><div><h2>Estacionamento da Double E</h2><small lang="ja">豊田市堤本町太郎治2-11</small></div><div class="hours" id="timesDoubleE"></div></li>
-  <li class="leg" id="leg2"></li>
-  <li class="stop"><div><h2>Casa · Hanazawa-chō</h2><small>Volta</small></div><div class="hours" id="arriveHome"></div></li>
-</ol>
+<div class="flow cycle" role="group" aria-label="Casa para Pinto, Pinto para Double E, Double E para casa">
+  <svg class="cycle-arrows" viewBox="0 0 360 320" preserveAspectRatio="none" aria-hidden="true">
+    <defs><marker id="tip" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1L7 4L1 7" fill="none" stroke="#16806c" stroke-width="1.6"/></marker></defs>
+    <g fill="none" stroke="#16806c" stroke-width="2" marker-end="url(#tip)">
+      <path d="M256 44 C321 48 349 90 347 161"/>
+      <path d="M324 254 C313 280 275 283 180 280 C110 278 64 277 39 265"/>
+      <path d="M13 163 C10 94 35 49 102 43"/>
+    </g>
+  </svg>
+  <div class="stop home"><h2>Casa</h2><small>Hanazawa-chō</small><div class="hours" id="departHome"></div><div class="hours" id="arriveHome"></div></div>
+  <div class="leg" id="leg0"></div>
+  <div class="stop pinto"><h2>Pinto</h2><small lang="ja">豊田市保見町井ノ口37</small><div class="hours" id="timesPinto"></div></div>
+  <div class="leg" id="leg1"></div>
+  <div class="stop double"><h2>Double E</h2><small lang="ja">豊田市堤本町太郎治2-11</small><div class="hours" id="timesDoubleE"></div></div>
+  <div class="leg" id="leg2"></div>
+</div>
 <section class="card overview" aria-label="Intervalos e deslocamentos" aria-live="polite"><p id="rest"></p><p id="overnight"></p><p id="totals"></p></section>
 <details class="settings"><summary>Editar horários e tempos de viagem</summary>
 <section class="grid" aria-label="Locais e turnos">
@@ -27,7 +49,7 @@ body{background:#f0f4f2}main{max-width:700px;padding:14px 12px}header{padding:12
 <article class="card"><h2>Estacionamento da Pinto</h2><p lang="ja">〒470-0344 愛知県豊田市保見町井ノ口37</p><small>Teste do bafômetro e retirada do caminhão.</small><div class="row"><label>Início <input id="pStart" type="time" value="05:00"></label><label>Fim <input id="pEnd" type="time" value="14:00"></label></div><label>Antecedência para teste e preparação <input id="prep" type="number" min="0" max="720" value="0"> min</label></article>
 <article class="card"><h2>Estacionamento da Double E</h2><p lang="ja">愛知県豊田市堤本町太郎治2-11</p><small>ダブルイー株式会社豊田営業所 · Linha de rodas</small><div class="row"><label>Início <input id="wStart" type="time" value="17:00"></label><label>Fim <input id="wEnd" type="time" value="01:45"></label></div><small>Início editável. O fim às 01:45 cai no dia seguinte.</small></article>
 </section>
-<div id="manualTimes"></div></details>
+<label>Consumo médio do carro <input id="economy" type="number" min="0.1" max="100" step="0.1" value="10"> km/L</label><div id="manualTimes"></div></details>
 <details class="settings"><summary>Configurar trânsito do Google Maps</summary><p>Informe uma chave de navegador com faturamento e Maps JavaScript API e Routes API habilitadas. Com a chave configurada, o HTML consulta os três trechos ao abrir e ao tocar em Atualizar trânsito. As estimativas valem para saída no momento da consulta.</p><label>Chave do Google Maps<input id="key" type="password" autocomplete="off"></label><p><small>A chave fica no navegador. Use restrições de site e de API na chave. Para uma chave restrita por site, abra o HTML no endereço autorizado.</small></p><button id="configure">Salvar e atualizar</button></details>
 </main>
 <script>
@@ -35,15 +57,15 @@ const get = id => document.getElementById(id);
 const pinto = '愛知県豊田市保見町井ノ口37';
 const doubleE = 'ダブルイー株式会社豊田営業所 愛知県豊田市堤本町太郎治2-11';
 const names = ['Casa → Pinto','Pinto → Double E','Double E → Casa'];
-const settings = ['home','pStart','pEnd','wStart','wEnd','prep','m0','m1','m2','key'];
+const settings = ['home','pStart','pEnd','wStart','wEnd','prep','m0','m1','m2','km0','km1','km2','economy','key'];
 let live = [];
 let mapsPromise;
 let loadedKey;
 const cards = names.map((name,i) => {
   const leg = get('leg'+i);
-  leg.innerHTML = '<strong class="metrics"></strong><small class="source"></small><a target="_blank" rel="noopener noreferrer" aria-label="Abrir '+name+' no Google Maps">Maps ↗</a>';
+  leg.innerHTML = '<strong class="metrics"></strong><small class="source"></small><a target="_blank" rel="noopener noreferrer" aria-label="Abrir '+name+' no Google Maps">'+name+' ↗</a>';
   const label = document.createElement('label');
-  label.innerHTML = name+' <input type="number" min="0" max="720" id="m'+i+'" value="'+(i===0?'45':'')+'"> min';
+  label.innerHTML = name+' <input type="number" min="0" max="720" id="m'+i+'" value="'+(i===0?'45':'')+'"> min · <input type="number" min="0" max="1000" step="0.1" id="km'+i+'" aria-label="Distância em quilômetros"> km';
   get('manualTimes').append(label);
   return leg;
 });
@@ -101,8 +123,13 @@ function render() {
   cards.forEach((card,i) => {
     const [origin,destination] = legs[i];
     card.querySelector('a').href = 'https://www.google.com/maps/dir/?'+new URLSearchParams({api:'1',origin,destination,travelmode:'driving'});
-    card.querySelector('.metrics').textContent = mins[i] === null ? 'Tempo a consultar' : duration(mins[i])+
-      (live[i] ? ' · '+(live[i].meters/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+' km' : '');
+    const km = live[i] ? live[i].meters/1000 : minutes('km'+i);
+    const economy = minutes('economy');
+    const format = n => n.toLocaleString('pt-BR',{maximumFractionDigits:1});
+    const stats = [mins[i] === null ? 'Tempo a consultar' : duration(mins[i])];
+    if (km !== null) stats.push(format(km)+' km');
+    if (km !== null && economy > 0) stats.push(format(km/economy)+' L');
+    card.querySelector('.metrics').textContent = stats.join(' · ');
     card.querySelector('.source').textContent = live[i] ? 'Google Maps · '+live[i].at : mins[i] === null ? '' : 'Referência';
   });
   get('totals').textContent = mins.every(n => n !== null) ? 'Tempo total no carro: '+duration(mins.reduce((sum,n) => sum+n,0))+'.' : '';
