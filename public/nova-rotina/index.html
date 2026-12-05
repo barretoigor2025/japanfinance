@@ -8,47 +8,41 @@
 
 body{background:#f0f4f2}main{max-width:700px;padding:14px 12px}header{padding:12px 16px;border-radius:14px}h1{font-size:24px}header p{font-size:13px;margin:3px 0}.toolbar{margin:9px 0;gap:6px 10px}.toolbar button{font-size:13px;padding:7px 10px}.toolbar small{font-size:11px}.flow{list-style:none;padding:0;margin:0}.stop{display:grid;grid-template-columns:1fr auto;align-items:center;gap:3px 10px;background:white;border:1px solid #cbdad4;border-radius:12px;padding:7px 11px}.stop h2{font-size:15px}.stop small{font-size:11px;display:block}.stop .hours{font-size:12px;font-weight:750;text-align:right;white-space:nowrap}.hours span{display:block}.leg{position:relative;min-height:29px;display:flex;align-items:center;gap:8px;padding:2px 0 2px 30px;font-size:12px;color:#325852}.leg:before{content:'';position:absolute;left:15px;top:0;bottom:0;border-left:2px solid #19816c}.leg:after{content:'';position:absolute;left:12px;bottom:2px;width:6px;height:6px;border-right:2px solid #19816c;border-bottom:2px solid #19816c;transform:rotate(45deg)}.leg a{padding:4px 0;font-size:12px}.leg .metrics{margin:0;font-size:12px}.leg .source{font-size:10px}.overview{margin:8px 0;padding:8px 11px;font-size:12px}.overview p{margin:3px 0}.settings{margin-top:8px;font-size:13px;padding:9px 11px}.settings .grid{margin:8px 0;gap:7px}.settings .card{padding:8px}@media(max-width:375px){.stop{padding:7px;gap:2px 6px}.stop h2{font-size:13px}.stop .hours{font-size:11px}.stop small{font-size:10px}}
 
-.flow.cycle{position:relative;height:320px;margin:6px auto;max-width:520px;isolation:isolate}
-.cycle .stop,.cycle .leg{position:absolute;z-index:1}
-.cycle .stop{display:block;width:43%;padding:7px 8px;text-align:center;border-radius:16px}
-.cycle .stop .hours{text-align:center;margin-top:3px;font-variant-numeric:tabular-nums}
-.cycle .stop h2{font-size:14px}.cycle .stop small{font-size:10px}
-.cycle .home{top:0;left:50%;transform:translateX(-50%)}
-.cycle .pinto{top:54%;right:0}.cycle .double{top:54%;left:0}
-.cycle .leg{width:45%;display:block;text-align:center;padding:3px 0;line-height:1.25;min-height:0}
-.cycle .leg:before,.cycle .leg:after{content:none}
-.cycle .leg .metrics{display:block;font-size:12px}.cycle .leg .source{display:none}
-.cycle .leg a{padding:3px 6px;font-size:11px}
-.cycle #leg0{right:0;top:33%}.cycle #leg2{left:0;top:33%}
-.cycle #leg1{bottom:0;left:50%;transform:translateX(-50%);width:60%}
-.cycle-arrows{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
-.cycle .leg .metrics{max-width:20ch;margin:auto;text-wrap:balance}.cycle{margin-bottom:10px!important}
+
+main{max-width:1000px}
+.route-scroll{overflow-x:auto;padding:4px 0 8px}
+.flow.linear{display:grid;grid-template-columns:1fr .78fr 1.25fr .78fr 1.25fr .78fr 1fr;align-items:stretch;min-width:620px;gap:4px}
+.linear .stop{display:flex;flex-direction:column;justify-content:center;text-align:center;padding:9px 4px;gap:4px;border-radius:12px;min-height:120px}
+.linear .stop .hours{text-align:center;white-space:normal;font-variant-numeric:tabular-nums}
+.linear .stop .arrival{display:inline-block;border:1px solid #16806c;background:#e4f4ed;border-radius:20px;padding:3px 6px;color:#075d4e;margin-bottom:5px}
+.linear .leg{display:flex;flex-direction:column;justify-content:center;gap:2px;padding:0;text-align:center}
+.linear .leg::before,.linear .leg::after,.linear .source{display:none}
+.linear .metrics{margin:0;font-size:12px;line-height:1.35}
+.linear .metrics span{display:block}
+.linear .arrow-line{width:85%;border-top:2px dashed #16806c;position:relative;margin:4px 0 2px}
+.linear .arrow-line::after{content:"";position:absolute;right:0;top:-5px;width:7px;height:7px;border-top:2px solid #16806c;border-right:2px solid #16806c;transform:rotate(45deg)}
+.linear .leg a{font-size:11px;padding:3px}
 </style>
 <main>
 <header><h1>NovaRotina</h1><p>Hanazawa-chō → Pinto → Double E → Hanazawa-chō</p></header>
 <div class="row toolbar"><button id="refresh">Atualizar trânsito</button><small id="status" role="status"></small></div>
-<div class="flow cycle" role="group" aria-label="Casa para Pinto, Pinto para Double E, Double E para casa">
-  <svg class="cycle-arrows" viewBox="0 0 360 320" preserveAspectRatio="none" aria-hidden="true">
-    <defs><marker id="tip" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1L7 4L1 7" fill="none" stroke="#16806c" stroke-width="1.6"/></marker></defs>
-    <g fill="none" stroke="#16806c" stroke-width="2" marker-end="url(#tip)">
-      <path d="M256 44 C321 48 349 90 347 161"/>
-      <path d="M324 254 C313 280 275 283 180 280 C110 278 64 277 39 265"/>
-      <path d="M13 163 C10 94 35 49 102 43"/>
-    </g>
-  </svg>
-  <div class="stop home"><h2>Casa</h2><small>Hanazawa-chō</small><div class="hours" id="departHome"></div><div class="hours" id="arriveHome"></div></div>
-  <div class="leg" id="leg0"></div>
-  <div class="stop pinto"><h2>Pinto</h2><small lang="ja">豊田市保見町井ノ口37</small><div class="hours" id="timesPinto"></div></div>
-  <div class="leg" id="leg1"></div>
-  <div class="stop double"><h2>Double E</h2><small lang="ja">豊田市堤本町太郎治2-11</small><div class="hours" id="timesDoubleE"></div></div>
-  <div class="leg" id="leg2"></div>
+<div class="route-scroll" tabindex="0" role="region" aria-label="Roteiro da esquerda para a direita">
+  <div class="flow linear">
+    <div class="stop"><h2>Casa</h2><small>Hanazawa-chō</small><div class="hours" id="departHome"></div></div>
+    <div class="leg" id="leg0"></div>
+    <div class="stop"><h2>Pinto</h2><div class="hours" id="timesPinto"></div><small id="pintoPay"></small></div>
+    <div class="leg" id="leg1"></div>
+    <div class="stop"><h2>Double E</h2><div class="hours" id="timesDoubleE"></div></div>
+    <div class="leg" id="leg2"></div>
+    <div class="stop"><h2>Casa</h2><small>Hanazawa-chō</small><div class="hours" id="arriveHome"></div></div>
+  </div>
 </div>
 <section class="card overview" aria-label="Intervalos e deslocamentos" aria-live="polite"><p id="rest"></p><p id="overnight"></p><p id="totals"></p></section>
 <details class="settings"><summary>Editar horários e tempos de viagem</summary>
 <section class="grid" aria-label="Locais e turnos">
 <article class="card"><h2>Casa · Hanazawa-chō</h2><label>Endereço de partida e volta<input id="home" type="text" value="愛知県豊田市花沢町"></label><small>O endereço inicial aponta para o bairro. Edite para usar seu ponto exato.</small></article>
-<article class="card"><h2>Estacionamento da Pinto</h2><p lang="ja">〒470-0344 愛知県豊田市保見町井ノ口37</p><small>Teste do bafômetro e retirada do caminhão.</small><div class="row"><label>Início <input id="pStart" type="time" value="05:00"></label><label>Fim <input id="pEnd" type="time" value="14:00"></label></div><label>Antecedência para teste e preparação <input id="prep" type="number" min="0" max="720" value="0"> min</label></article>
-<article class="card"><h2>Estacionamento da Double E</h2><p lang="ja">愛知県豊田市堤本町太郎治2-11</p><small>ダブルイー株式会社豊田営業所 · Linha de rodas</small><div class="row"><label>Início <input id="wStart" type="time" value="17:00"></label><label>Fim <input id="wEnd" type="time" value="01:45"></label></div><small>Início editável. O fim às 01:45 cai no dia seguinte.</small></article>
+<article class="card"><h2>Estacionamento da Pinto</h2><p lang="ja">〒470-0344 愛知県豊田市保見町井ノ口37</p><small>Teste do bafômetro e retirada do caminhão.</small><div class="row"><label>Início <input id="pStart" type="time" value="05:00"></label><label>Fim <input id="pEnd" type="time" value="14:00"></label></div><label>Antecedência para teste e preparação <input id="prep" type="number" min="0" max="720" value="10"> min</label><label>Valor por hora <input id="pintoRate" type="number" min="0" max="10000" value="1900"> ¥/h</label></article>
+<article class="card"><h2>Estacionamento da Double E</h2><p lang="ja">愛知県豊田市堤本町太郎治2-11</p><small>ダブルイー株式会社豊田営業所 · Linha de rodas</small><div class="row"><label>Início <input id="wStart" type="time" value="17:00"></label><label>Fim <input id="wEnd" type="time" value="01:45"></label></div><label>Antecedência de chegada <input id="wePrep" type="number" min="0" max="720" value="10"> min</label></article>
 </section>
 <label>Consumo médio do carro <input id="economy" type="number" min="0.1" max="100" step="0.1" value="10"> km/L</label><label>Preço da gasolina <input id="fuelPrice" type="number" min="0" max="1000" step="0.1" value="160"> ¥/L</label><div id="manualTimes"></div></details>
 <details class="settings"><summary>Configurar trânsito do Google Maps</summary><p>Informe uma chave de navegador com faturamento e Maps JavaScript API e Routes API habilitadas. Com a chave configurada, o HTML consulta os três trechos ao abrir e ao tocar em Atualizar trânsito. As estimativas valem para saída no momento da consulta.</p><label>Chave do Google Maps<input id="key" type="password" autocomplete="off"></label><p><small>A chave fica no navegador. Use restrições de site e de API na chave. Para uma chave restrita por site, abra o HTML no endereço autorizado.</small></p><button id="configure">Salvar e atualizar</button></details>
@@ -58,14 +52,14 @@ const get = id => document.getElementById(id);
 const pinto = '愛知県豊田市保見町井ノ口37';
 const doubleE = 'ダブルイー株式会社豊田営業所 愛知県豊田市堤本町太郎治2-11';
 const names = ['Casa → Pinto','Pinto → Double E','Double E → Casa'];
-const settings = ['home','pStart','pEnd','wStart','wEnd','prep','m0','m1','m2','km0','km1','km2','economy','fuelPrice','key'];
+const settings = ['home','pStart','pEnd','wStart','wEnd','prep','wePrep','pintoRate','m0','m1','m2','km0','km1','km2','economy','fuelPrice','key'];
 let live = [];
 let mapsPromise;
 let loadedKey;
 const reference = [[47,23],[24,11],[44,24]];
 const cards = names.map((name,i) => {
   const leg = get('leg'+i);
-  leg.innerHTML = '<strong class="metrics"></strong><small class="source"></small><a target="_blank" rel="noopener noreferrer" aria-label="Abrir '+name+' no Google Maps">'+name+' ↗</a>';
+  leg.innerHTML = '<strong class="metrics"></strong><span class="arrow-line" aria-hidden="true"></span><small class="source"></small><a target="_blank" rel="noopener noreferrer" aria-label="Abrir '+name+' no Google Maps">'+name+' ↗</a>';
   const label = document.createElement('label');
   label.innerHTML = name+' <input type="number" min="0" max="720" id="m'+i+'" value="'+reference[i][0]+'"> min · <input type="number" min="0" max="1000" step="0.1" id="km'+i+'" value="'+reference[i][1]+'" aria-label="Distância em quilômetros"> km';
   get('manualTimes').append(label);
@@ -75,6 +69,7 @@ function showTimes(id, rows) {
   get(id).replaceChildren(...rows.map(text => {
     const line = document.createElement('span');
     line.textContent = text;
+    if (id !== 'arriveHome' && text.startsWith('Chegada')) line.className = 'arrival';
     return line;
   }));
 }
@@ -82,6 +77,7 @@ try {
   const saved = JSON.parse(localStorage.getItem('nova-rotina-v1') || '{}');
   settings.forEach(id => {
     if (typeof saved[id] !== 'string') return;
+    if (id === 'prep' && !Object.hasOwn(saved,'wePrep') && saved.prep === '0') return;
     const firstLoad = !Object.hasOwn(saved,'fuelPrice');
     if (firstLoad && (/^(m|km)[0-2]$/.test(id) && (saved[id] === '' || (id === 'm0' && saved[id] === '45' && !saved.km0)))) return;
     get(id).value = saved[id];
@@ -125,23 +121,29 @@ function render() {
   const start2 = wStart + east;
   const end2 = wEnd + east + (wEnd < wStart ? 1440 : 0);
   const prep = minutes('prep') ?? 0;
+  const weArrival = start2-(minutes('wePrep') ?? 0);
+  const pintoRate = minutes('pintoRate');
+  get('pintoPay').textContent = pintoRate === null ? '' : '¥'+pintoRate.toLocaleString('pt-BR')+'/h';
   const leave = pStart-prep-mins[0];
   const back = end2+mins[2];
   const gap = start2-(pEnd+east);
   const show = (label,m) => label+' '+(valid && m !== null ? clock(m) : '—');
   showTimes('departHome',[show('Saída',mins[0] === null ? null : leave)]);
-  showTimes('timesPinto',[show('Chegada',pStart-prep),show('Saída',pEnd+east)]);
-  showTimes('timesDoubleE',[show('Chegada',mins[1] === null ? null : pEnd+east+mins[1]),show('Início',start2),show('Saída',end2)]);
+  showTimes('timesPinto',[show('Chegada',pStart-prep),valid ? clock(pStart)+' → '+clock(pEnd+east) : '—']);
+  showTimes('timesDoubleE',[show('Chegada',weArrival),valid ? clock(start2)+' → '+clock(end2) : '—']);
   showTimes('arriveHome',[show('Chegada',mins[2] === null ? null : back)]);
   cards.forEach((card,i) => {
     const [origin,destination] = legs[i];
     card.querySelector('a').href = 'https://www.google.com/maps/dir/?'+new URLSearchParams({api:'1',origin,destination,travelmode:'driving',avoid:'highways'});
     const km = distances[i];
     const liters = litersFor(km);
-    const stats = [mins[i] === null ? 'Tempo a consultar' : duration(mins[i])];
-    if (km !== null) stats.push(format(km)+' km');
+    const stats = [km === null ? '— km' : format(km)+' km', mins[i] === null ? 'Tempo a consultar' : duration(mins[i])];
     if (liters !== null) stats.push(format(liters)+' L'+(price === null ? '' : ' · '+yen(liters)));
-    card.querySelector('.metrics').textContent = stats.join(' · ');
+    card.querySelector('.metrics').replaceChildren(...stats.map(stat => {
+      const line = document.createElement('span');
+      line.textContent = stat;
+      return line;
+    }));
     card.querySelector('.source').textContent = live[i] ? 'Google Maps · '+live[i].at : mins[i] === null ? '' : 'Referência';
   });
   const totalStats = [];
@@ -153,12 +155,12 @@ function render() {
     if (liters !== null) totalStats.push(format(liters)+' L'+(price === null ? '' : ' · '+yen(liters)));
   }
   get('totals').textContent = totalStats.length ? 'Total por dia: '+totalStats.join(' · ') : '';
-  const spare = gap-mins[1];
+  const spare = weArrival-(pEnd+east)-mins[1];
   get('rest').className = valid && (gap < 0 || (mins[1] !== null && spare < 0)) ? 'warn' : '';
   get('rest').textContent = !valid ? 'Preencha horários de início e fim distintos para cada turno.' :
     gap < 0 ? 'Os turnos se sobrepõem em '+duration(-gap)+'.' :
     'Janela entre os serviços: '+duration(gap)+'. '+(mins[1] === null ? 'Falta o deslocamento para calcular a folga.' :
-    spare < 0 ? 'Pelo tempo de viagem, faltam '+duration(-spare)+' para chegar no horário.' : 'Folga depois do trajeto: '+duration(spare)+'.');
+    spare < 0 ? 'Pelo tempo de viagem, faltam '+duration(-spare)+' para chegar no horário previsto.' : 'Folga até sair para a Double E: '+duration(spare)+'. Saída até '+clock(weArrival-mins[1])+'.');
   const homeWindow = leave+1440-back;
   get('overnight').textContent = valid && mins[0] !== null && mins[2] !== null ?
     (homeWindow < 0 ? 'Se repetir a rotina no dia seguinte, a volta e a próxima saída se sobrepõem em '+duration(-homeWindow)+'.' :
