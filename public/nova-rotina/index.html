@@ -5,19 +5,30 @@
 <title>NovaRotina · Pinto e Double E</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#eef2f3;color:#172927;font:16px system-ui,sans-serif}main{max-width:920px;margin:auto;padding:24px 16px}header{background:#123e37;color:white;border-radius:20px;padding:22px}h1{margin:0;font-size:32px}h2{margin:0;font-size:18px}p{margin:8px 0}header p{color:#bfe4d6}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin:14px 0}.card,details{background:#fff;border:1px solid #d4dfdc;border-radius:16px;padding:16px}.route{border-top:4px solid #16806c}.muted,small{color:#496460}.metrics{font-weight:750;font-size:22px;margin:12px 0}label{display:block;font-size:14px;margin:8px 0}input{min-width:0;max-width:100%;padding:8px;border:1px solid #829994;border-radius:8px;font:inherit;color:inherit}input[type=text],input[type=password]{width:100%}input[type=number]{width:88px}.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}a,button{display:inline-block;color:#075d4e;padding:8px 0;font:inherit;font-weight:650}button{background:#116450;color:#fff;border:0;border-radius:9px;padding:9px 14px;cursor:pointer}button:disabled{opacity:.6}summary{cursor:pointer;font-weight:650}.warn{color:#922d22}
+
+body{background:#f0f4f2}main{max-width:700px;padding:14px 12px}header{padding:12px 16px;border-radius:14px}h1{font-size:24px}header p{font-size:13px;margin:3px 0}.toolbar{margin:9px 0;gap:6px 10px}.toolbar button{font-size:13px;padding:7px 10px}.toolbar small{font-size:11px}.flow{list-style:none;padding:0;margin:0}.stop{display:grid;grid-template-columns:1fr auto;align-items:center;gap:3px 10px;background:white;border:1px solid #cbdad4;border-radius:12px;padding:7px 11px}.stop h2{font-size:15px}.stop small{font-size:11px;display:block}.stop .hours{font-size:12px;font-weight:750;text-align:right;white-space:nowrap}.hours span{display:block}.leg{position:relative;min-height:29px;display:flex;align-items:center;gap:8px;padding:2px 0 2px 30px;font-size:12px;color:#325852}.leg:before{content:'';position:absolute;left:15px;top:0;bottom:0;border-left:2px solid #19816c}.leg:after{content:'';position:absolute;left:12px;bottom:2px;width:6px;height:6px;border-right:2px solid #19816c;border-bottom:2px solid #19816c;transform:rotate(45deg)}.leg a{padding:4px 0;font-size:12px}.leg .metrics{margin:0;font-size:12px}.leg .source{font-size:10px}.overview{margin:8px 0;padding:8px 11px;font-size:12px}.overview p{margin:3px 0}.settings{margin-top:8px;font-size:13px;padding:9px 11px}.settings .grid{margin:8px 0;gap:7px}.settings .card{padding:8px}@media(max-width:375px){.stop{padding:7px;gap:2px 6px}.stop h2{font-size:13px}.stop .hours{font-size:11px}.stop small{font-size:10px}}
 </style>
 <main>
 <header><h1>NovaRotina</h1><p>Hanazawa-chō → Pinto → Double E → Hanazawa-chō</p></header>
+<div class="row toolbar"><button id="refresh">Atualizar trânsito</button><small id="status" role="status"></small></div>
+<ol class="flow" aria-label="Fluxograma do roteiro">
+  <li class="stop"><div><h2>Casa · Hanazawa-chō</h2><small>Partida</small></div><div class="hours" id="departHome"></div></li>
+  <li class="leg" id="leg0"></li>
+  <li class="stop"><div><h2>Estacionamento da Pinto</h2><small lang="ja">豊田市保見町井ノ口37</small></div><div class="hours" id="timesPinto"></div></li>
+  <li class="leg" id="leg1"></li>
+  <li class="stop"><div><h2>Estacionamento da Double E</h2><small lang="ja">豊田市堤本町太郎治2-11</small></div><div class="hours" id="timesDoubleE"></div></li>
+  <li class="leg" id="leg2"></li>
+  <li class="stop"><div><h2>Casa · Hanazawa-chō</h2><small>Volta</small></div><div class="hours" id="arriveHome"></div></li>
+</ol>
+<section class="card overview" aria-label="Intervalos e deslocamentos" aria-live="polite"><p id="rest"></p><p id="overnight"></p><p id="totals"></p></section>
+<details class="settings"><summary>Editar horários e tempos de viagem</summary>
 <section class="grid" aria-label="Locais e turnos">
 <article class="card"><h2>Casa · Hanazawa-chō</h2><label>Endereço de partida e volta<input id="home" type="text" value="愛知県豊田市花沢町"></label><small>O endereço inicial aponta para o bairro. Edite para usar seu ponto exato.</small></article>
 <article class="card"><h2>Estacionamento da Pinto</h2><p lang="ja">〒470-0344 愛知県豊田市保見町井ノ口37</p><small>Teste do bafômetro e retirada do caminhão.</small><div class="row"><label>Início <input id="pStart" type="time" value="05:00"></label><label>Fim <input id="pEnd" type="time" value="14:00"></label></div><label>Antecedência para teste e preparação <input id="prep" type="number" min="0" max="720" value="0"> min</label></article>
 <article class="card"><h2>Estacionamento da Double E</h2><p lang="ja">愛知県豊田市堤本町太郎治2-11</p><small>ダブルイー株式会社豊田営業所 · Linha de rodas</small><div class="row"><label>Início <input id="wStart" type="time" value="17:00"></label><label>Fim <input id="wEnd" type="time" value="01:45"></label></div><small>Início editável. O fim às 01:45 cai no dia seguinte.</small></article>
 </section>
-<div class="row"><button id="refresh">Atualizar trânsito</button><small id="status" role="status"></small></div>
-<section class="grid" id="routes" aria-label="Trechos de carro"></section>
-<section class="card" aria-live="polite"><h2>Intervalos e deslocamentos</h2><p id="totals"></p><p id="rest"></p><p id="overnight"></p></section>
-<br>
-<details><summary>Configurar trânsito do Google Maps</summary><p>Informe uma chave de navegador com faturamento e Maps JavaScript API e Routes API habilitadas. Com a chave configurada, o HTML consulta os três trechos ao abrir e ao tocar em Atualizar trânsito. As estimativas valem para saída no momento da consulta.</p><label>Chave do Google Maps<input id="key" type="password" autocomplete="off"></label><p><small>A chave fica no navegador. Use restrições de site e de API na chave. Para uma chave restrita por site, abra o HTML no endereço autorizado.</small></p><button id="configure">Salvar e atualizar</button></details>
+<div id="manualTimes"></div></details>
+<details class="settings"><summary>Configurar trânsito do Google Maps</summary><p>Informe uma chave de navegador com faturamento e Maps JavaScript API e Routes API habilitadas. Com a chave configurada, o HTML consulta os três trechos ao abrir e ao tocar em Atualizar trânsito. As estimativas valem para saída no momento da consulta.</p><label>Chave do Google Maps<input id="key" type="password" autocomplete="off"></label><p><small>A chave fica no navegador. Use restrições de site e de API na chave. Para uma chave restrita por site, abra o HTML no endereço autorizado.</small></p><button id="configure">Salvar e atualizar</button></details>
 </main>
 <script>
 const get = id => document.getElementById(id);
@@ -29,12 +40,20 @@ let live = [];
 let mapsPromise;
 let loadedKey;
 const cards = names.map((name,i) => {
-  const card = document.createElement('article');
-  card.className = 'card route';
-  card.innerHTML = '<h2>'+name+'</h2><p class="metrics"></p><small class="source"></small><p class="timing"></p><label>Referência manual <input type="number" min="0" max="720" id="m'+i+'" value="'+(i===0?'45':'')+'"> min</label><a target="_blank" rel="noopener noreferrer">Abrir no Google Maps ↗</a>';
-  get('routes').append(card);
-  return card;
+  const leg = get('leg'+i);
+  leg.innerHTML = '<strong class="metrics"></strong><small class="source"></small><a target="_blank" rel="noopener noreferrer" aria-label="Abrir '+name+' no Google Maps">Maps ↗</a>';
+  const label = document.createElement('label');
+  label.innerHTML = name+' <input type="number" min="0" max="720" id="m'+i+'" value="'+(i===0?'45':'')+'"> min';
+  get('manualTimes').append(label);
+  return leg;
 });
+function showTimes(id, rows) {
+  get(id).replaceChildren(...rows.map(text => {
+    const line = document.createElement('span');
+    line.textContent = text;
+    return line;
+  }));
+}
 try {
   const saved = JSON.parse(localStorage.getItem('nova-rotina-v1') || '{}');
   settings.forEach(id => { if (typeof saved[id] === 'string') get(id).value = saved[id]; });
@@ -74,20 +93,19 @@ function render() {
   const leave = pStart-prep-mins[0];
   const back = end2+mins[2];
   const gap = start2-(pEnd+east);
-  const times = [
-    mins[0] === null ? 'Informe o tempo para calcular a saída.' : 'Saída '+clock(leave)+' · chegada '+clock(pStart-prep),
-    mins[1] === null ? 'Informe o tempo para calcular a chegada.' : 'Saída '+clock(pEnd+east)+' · chegada '+clock(pEnd+east+mins[1]),
-    mins[2] === null ? 'Informe o tempo para calcular a volta.' : 'Saída '+clock(end2)+' · chegada '+clock(back)
-  ];
+  const show = (label,m) => label+' '+(valid && m !== null ? clock(m) : '—');
+  showTimes('departHome',[show('Saída',mins[0] === null ? null : leave)]);
+  showTimes('timesPinto',[show('Chegada',pStart-prep),show('Saída',pEnd+east)]);
+  showTimes('timesDoubleE',[show('Chegada',mins[1] === null ? null : pEnd+east+mins[1]),show('Início',start2),show('Saída',end2)]);
+  showTimes('arriveHome',[show('Chegada',mins[2] === null ? null : back)]);
   cards.forEach((card,i) => {
     const [origin,destination] = legs[i];
     card.querySelector('a').href = 'https://www.google.com/maps/dir/?'+new URLSearchParams({api:'1',origin,destination,travelmode:'driving'});
-    card.querySelector('.metrics').textContent = mins[i] === null ? 'A consultar' : duration(mins[i])+
+    card.querySelector('.metrics').textContent = mins[i] === null ? 'Tempo a consultar' : duration(mins[i])+
       (live[i] ? ' · '+(live[i].meters/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+' km' : '');
-    card.querySelector('.source').textContent = live[i] ? 'Google Maps · '+live[i].at : mins[i] === null ? 'Aguardando estimativa' : 'Referência manual';
-    card.querySelector('.timing').textContent = valid ? times[i] : 'Confira os horários dos turnos.';
+    card.querySelector('.source').textContent = live[i] ? 'Google Maps · '+live[i].at : mins[i] === null ? '' : 'Referência';
   });
-  get('totals').textContent = mins.every(n => n !== null) ? 'Tempo total no carro: '+duration(mins.reduce((sum,n) => sum+n,0))+'.' : 'Tempo total no carro disponível após preencher os três trechos.';
+  get('totals').textContent = mins.every(n => n !== null) ? 'Tempo total no carro: '+duration(mins.reduce((sum,n) => sum+n,0))+'.' : '';
   const spare = gap-mins[1];
   get('rest').className = valid && (gap < 0 || (mins[1] !== null && spare < 0)) ? 'warn' : '';
   get('rest').textContent = !valid ? 'Preencha horários de início e fim distintos para cada turno.' :
