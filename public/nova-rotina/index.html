@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NovaRotina · Pinto e Double E</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef2f3;color:#172927;font:16px system-ui,sans-serif}main{max-width:920px;margin:auto;padding:24px 16px}header{background:#123e37;color:white;border-radius:20px;padding:22px}h1{margin:0;font-size:32px}h2{margin:0;font-size:18px}p{margin:8px 0}header p{color:#bfe4d6}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin:14px 0}.card,details{background:#fff;border:1px solid #d4dfdc;border-radius:16px;padding:16px}.route{border-top:4px solid #16806c}.muted,small{color:#496460}.metrics{font-weight:750;font-size:22px;margin:12px 0}label{display:block;font-size:14px;margin:8px 0}input{min-width:0;max-width:100%;padding:8px;border:1px solid #829994;border-radius:8px;font:inherit;color:inherit}input[type=text],input[type=password]{width:100%}input[type=number]{width:88px}.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}a,button{display:inline-block;color:#075d4e;padding:8px 0;font:inherit;font-weight:650}button{background:#116450;color:#fff;border:0;border-radius:9px;padding:9px 14px;cursor:pointer}button:disabled{opacity:.6}summary{cursor:pointer;font-weight:650}.warn{color:#922d22}
+</style>
+<main>
+<header><h1>NovaRotina</h1><p>Hanazawa-chō → Pinto → Double E → Hanazawa-chō</p></header>
+<section class="grid" aria-label="Locais e turnos">
+<article class="card"><h2>Casa · Hanazawa-chō</h2><label>Endereço de partida e volta<input id="home" type="text" value="愛知県豊田市花沢町"></label><small>O endereço inicial aponta para o bairro. Edite para usar seu ponto exato.</small></article>
+<article class="card"><h2>Estacionamento da Pinto</h2><p lang="ja">〒470-0344 愛知県豊田市保見町井ノ口37</p><small>Teste do bafômetro e retirada do caminhão.</small><div class="row"><label>Início <input id="pStart" type="time" value="05:00"></label><label>Fim <input id="pEnd" type="time" value="14:00"></label></div><label>Antecedência para teste e preparação <input id="prep" type="number" min="0" max="720" value="0"> min</label></article>
+<article class="card"><h2>Estacionamento da Double E</h2><p lang="ja">愛知県豊田市堤本町太郎治2-11</p><small>ダブルイー株式会社豊田営業所 · Linha de rodas</small><div class="row"><label>Início <input id="wStart" type="time" value="17:00"></label><label>Fim <input id="wEnd" type="time" value="01:45"></label></div><small>Início editável. O fim às 01:45 cai no dia seguinte.</small></article>
+</section>
+<div class="row"><button id="refresh">Atualizar trânsito</button><small id="status" role="status"></small></div>
+<section class="grid" id="routes" aria-label="Trechos de carro"></section>
+<section class="card" aria-live="polite"><h2>Intervalos e deslocamentos</h2><p id="totals"></p><p id="rest"></p><p id="overnight"></p></section>
+<br>
+<details><summary>Configurar trânsito do Google Maps</summary><p>Informe uma chave de navegador com faturamento e Maps JavaScript API e Routes API habilitadas. Com a chave configurada, o HTML consulta os três trechos ao abrir e ao tocar em Atualizar trânsito. As estimativas valem para saída no momento da consulta.</p><label>Chave do Google Maps<input id="key" type="password" autocomplete="off"></label><p><small>A chave fica no navegador. Use restrições de site e de API na chave. Para uma chave restrita por site, abra o HTML no endereço autorizado.</small></p><button id="configure">Salvar e atualizar</button></details>
+</main>
+<script>
+const get = id => document.getElementById(id);
+const pinto = '愛知県豊田市保見町井ノ口37';
+const doubleE = 'ダブルイー株式会社豊田営業所 愛知県豊田市堤本町太郎治2-11';
+const names = ['Casa → Pinto','Pinto → Double E','Double E → Casa'];
+const settings = ['home','pStart','pEnd','wStart','wEnd','prep','m0','m1','m2','key'];
+let live = [];
+let mapsPromise;
+let loadedKey;
+const cards = names.map((name,i) => {
+  const card = document.createElement('article');
+  card.className = 'card route';
+  card.innerHTML = '<h2>'+name+'</h2><p class="metrics"></p><small class="source"></small><p class="timing"></p><label>Referência manual <input type="number" min="0" max="720" id="m'+i+'" value="'+(i===0?'45':'')+'"> min</label><a target="_blank" rel="noopener noreferrer">Abrir no Google Maps ↗</a>';
+  get('routes').append(card);
+  return card;
+});
+try {
+  const saved = JSON.parse(localStorage.getItem('nova-rotina-v1') || '{}');
+  settings.forEach(id => { if (typeof saved[id] === 'string') get(id).value = saved[id]; });
+} catch {}
+function save() {
+  try { localStorage.setItem('nova-rotina-v1',JSON.stringify(Object.fromEntries(settings.map(id => [id,get(id).value])))); } catch {}
+}
+const minutes = id => {
+  const input = get(id);
+  return input.value && input.validity.valid ? input.valueAsNumber : null;
+};
+const time = id => {
+  if (!get(id).value) return null;
+  const [hours, mins] = get(id).value.split(':').map(Number);
+  return hours*60+mins;
+};
+const duration = m => m < 60 ? m+' min' : Math.floor(m/60)+'h'+(m%60 ? String(m%60).padStart(2,'0') : '');
+const clock = m => {
+  const day = Math.floor(m/1440);
+  const n = ((m%1440)+1440)%1440;
+  return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')+
+    (day ? ' ('+(day < 0 ? 'dia anterior' : '+'+day+' dia')+')' : '');
+};
+function points() {
+  const home = get('home').value.trim() || '愛知県豊田市花沢町';
+  return [[home,pinto],[pinto,doubleE],[doubleE,home]];
+}
+function render() {
+  const legs = points();
+  const mins = cards.map((_,i) => live[i]?.mins ?? minutes('m'+i));
+  const [pStart,pEnd,wStart,wEnd] = ['pStart','pEnd','wStart','wEnd'].map(time);
+  const valid = [pStart,pEnd,wStart,wEnd].every(n => n !== null) && pStart !== pEnd && wStart !== wEnd;
+  const east = valid && pEnd < pStart ? 1440 : 0;
+  const start2 = wStart + east;
+  const end2 = wEnd + east + (wEnd < wStart ? 1440 : 0);
+  const prep = minutes('prep') ?? 0;
+  const leave = pStart-prep-mins[0];
+  const back = end2+mins[2];
+  const gap = start2-(pEnd+east);
+  const times = [
+    mins[0] === null ? 'Informe o tempo para calcular a saída.' : 'Saída '+clock(leave)+' · chegada '+clock(pStart-prep),
+    mins[1] === null ? 'Informe o tempo para calcular a chegada.' : 'Saída '+clock(pEnd+east)+' · chegada '+clock(pEnd+east+mins[1]),
+    mins[2] === null ? 'Informe o tempo para calcular a volta.' : 'Saída '+clock(end2)+' · chegada '+clock(back)
+  ];
+  cards.forEach((card,i) => {
+    const [origin,destination] = legs[i];
+    card.querySelector('a').href = 'https://www.google.com/maps/dir/?'+new URLSearchParams({api:'1',origin,destination,travelmode:'driving'});
+    card.querySelector('.metrics').textContent = mins[i] === null ? 'A consultar' : duration(mins[i])+
+      (live[i] ? ' · '+(live[i].meters/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+' km' : '');
+    card.querySelector('.source').textContent = live[i] ? 'Google Maps · '+live[i].at : mins[i] === null ? 'Aguardando estimativa' : 'Referência manual';
+    card.querySelector('.timing').textContent = valid ? times[i] : 'Confira os horários dos turnos.';
+  });
+  get('totals').textContent = mins.every(n => n !== null) ? 'Tempo total no carro: '+duration(mins.reduce((sum,n) => sum+n,0))+'.' : 'Tempo total no carro disponível após preencher os três trechos.';
+  const spare = gap-mins[1];
+  get('rest').className = valid && (gap < 0 || (mins[1] !== null && spare < 0)) ? 'warn' : '';
+  get('rest').textContent = !valid ? 'Preencha horários de início e fim distintos para cada turno.' :
+    gap < 0 ? 'Os turnos se sobrepõem em '+duration(-gap)+'.' :
+    'Janela entre os serviços: '+duration(gap)+'. '+(mins[1] === null ? 'Falta o deslocamento para calcular a folga.' :
+    spare < 0 ? 'Pelo tempo de viagem, faltam '+duration(-spare)+' para chegar no horário.' : 'Folga depois do trajeto: '+duration(spare)+'.');
+  const homeWindow = leave+1440-back;
+  get('overnight').textContent = valid && mins[0] !== null && mins[2] !== null ?
+    (homeWindow < 0 ? 'Se repetir a rotina no dia seguinte, a volta e a próxima saída se sobrepõem em '+duration(-homeWindow)+'.' :
+    'Em casa até a próxima saída, se repetir a rotina no dia seguinte: '+duration(homeWindow)+'.') : '';
+}
+function loadMaps(key) {
+  if (mapsPromise) return mapsPromise;
+  loadedKey = key;
+  mapsPromise = new Promise((resolve,reject) => {
+    const script = document.createElement('script');
+    const timer = setTimeout(() => fail(),15000);
+    function fail() {
+      clearTimeout(timer);
+      script.remove();
+      mapsPromise = null;
+      reject(new Error('Google Maps indisponível'));
+    }
+    window.gm_authFailure = fail;
+    window.novaMapsReady = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    script.onerror = fail;
+    script.src = 'https://maps.googleapis.com/maps/api/js?'+new URLSearchParams({key,loading:'async',callback:'novaMapsReady',v:'weekly',language:'pt-BR',region:'JP'});
+    document.head.append(script);
+  });
+  return mapsPromise;
+}
+let generation = 0;
+async function refresh() {
+  const key = get('key').value.trim();
+  if (!key) {
+    get('status').textContent = 'Configure a chave para ver trânsito e distância aqui, ou abra cada trecho no Maps.';
+    return;
+  }
+  if (mapsPromise && key !== loadedKey) {
+    location.reload();
+    return;
+  }
+  const current = ++generation;
+  const legs = points();
+  get('refresh').disabled = true;
+  get('status').textContent = 'Consultando trânsito…';
+  let timeout;
+  try {
+    const query = async () => {
+      await loadMaps(key);
+      const {Route} = await google.maps.importLibrary('routes');
+      const at = new Intl.DateTimeFormat('pt-BR',{timeZone:'Asia/Tokyo',hour:'2-digit',minute:'2-digit'}).format(new Date())+' JST';
+      return Promise.allSettled(legs.map(async ([origin,destination]) => {
+        const {routes} = await Route.computeRoutes({origin,destination,travelMode:'DRIVING',routingPreference:'TRAFFIC_AWARE',fields:['distanceMeters','durationMillis']});
+        const route = routes?.[0];
+        if (!Number.isFinite(route?.durationMillis) || !Number.isFinite(route?.distanceMeters)) throw new Error('Rota indisponível');
+        return {mins:Math.ceil(route.durationMillis/60000),meters:route.distanceMeters,at};
+      }));
+    };
+    const responses = await Promise.race([query(),new Promise((_,reject) => {
+      timeout = setTimeout(() => reject(new Error('Tempo de consulta esgotado')),20000);
+    })]);
+    if (current !== generation) return;
+    live = responses.map(r => r.status === 'fulfilled' ? r.value : null);
+    const count = live.filter(Boolean).length;
+    get('status').textContent = count === 3 ? '3 trechos atualizados · trânsito para sair agora.' :
+      count+' de 3 trechos atualizados. Confira a chave ou use os links dos trechos pendentes.';
+  } catch {
+    if (current !== generation) return;
+    live = [];
+    get('status').textContent = 'Consulta indisponível. Confira a chave, as APIs habilitadas e a conexão.';
+  } finally {
+    clearTimeout(timeout);
+    if (current === generation) { get('refresh').disabled = false; render(); }
+  }
+}
+settings.filter(id => id !== 'key').forEach(id => get(id).addEventListener('input',() => {
+  if (id === 'home') {
+    generation++;
+    live[0] = live[2] = null;
+    get('refresh').disabled = false;
+    get('status').textContent = 'Endereço alterado. Atualize o trânsito para recalcular.';
+  }
+  save();
+  render();
+}));
+get('configure').addEventListener('click',() => { save(); if (!get('key').value.trim()) { generation++; live=[]; get('refresh').disabled=false; render(); } refresh(); });
+get('refresh').addEventListener('click',refresh);
+render();
+refresh();
+</script>
+</html>
