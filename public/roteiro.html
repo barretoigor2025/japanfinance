@@ -3,37 +3,54 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#101b2a">
+<meta name="theme-color" content="#ffffff">
 <title>Meu roteiro · Japan Finance</title>
 <style>
-:root{color-scheme:dark;font:16px system-ui,sans-serif;background:#101b2a;color:#edf4fa}
+:root{color-scheme:light;font:16px system-ui,sans-serif;--bg:#fff;--ink:#161616;--line:#292929;--muted:#555;--soft:#f4f4f4;--green:#11643b;--red:#a12424;background:var(--bg);color:var(--ink)}
+:root[data-theme=dark]{color-scheme:dark;--bg:#151515;--ink:#f7f7f7;--line:#aaa;--muted:#c0c0c0;--soft:#252525;--green:#91e5b1;--red:#ff9797}
 *{box-sizing:border-box}
-body{max-width:760px;margin:auto;padding:18px 14px 40px}
-h1,h2,p{margin:0} h1{font-size:1.55rem} h2{font-size:1rem}
-header{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
-input[type=date]{font:inherit;background:#19283a;color:inherit;border:1px solid #496078;border-radius:8px;padding:8px}
-.reset{font:inherit;font-size:.82rem;color:#d7e4ef;background:#19283a;border:1px solid #496078;border-radius:8px;padding:7px 10px;min-height:36px}
-.reset:disabled{opacity:.5}
-.next{position:sticky;top:0;z-index:1;background:#16364a;border:1px solid #4e9aa8;border-radius:14px;padding:12px;box-shadow:0 5px 16px #101b2ab0}
-.next h2{color:#a8f2e5}.next p{margin:5px 0}
-.next button{font:inherit;font-weight:700;color:#10282b;background:#a8f2e5;border:0;border-radius:8px;padding:9px 14px;min-height:44px}
-.timer{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;margin:8px 0}
-.timer[hidden]{display:none}
-.timer output{font-size:1.45rem;font-weight:750;font-variant-numeric:tabular-nums;color:#a8f2e5}
-.timer.late output{color:#ffc3a9}
-.next button:disabled{opacity:.5}
-progress{width:100%;height:8px;accent-color:#81dfd0}
-small,.detail{color:#becddd}.section{margin-top:15px}.section h2{margin-bottom:7px}
-ol{padding:0;margin:0;list-style:none}li+li{margin-top:4px}
-.task{display:flex;align-items:center;gap:10px;padding:8px 10px;min-height:48px;background:#19283a;border:1px solid transparent;border-radius:9px;cursor:pointer}
-.task.current{border-color:#81dfd0}.task.done strong{text-decoration:line-through}.task.done{color:#bac9d5}
-.task input{width:21px;height:21px;flex:none;margin:0;accent-color:#81dfd0}.task strong,.detail{display:block}.detail{font-size:.83rem}
-footer{margin-top:14px;font-size:.85rem;color:#becddd}
-:focus-visible{outline:2px solid #a8f2e5;outline-offset:3px}
+body{max-width:700px;margin:auto;padding:14px 12px 20px}
+h1,h2,p{margin:0}h1{font-size:1.3rem;letter-spacing:-.04em}h2{font-size:.87rem}
+header,.tools,.actions,nav{display:flex;align-items:center;gap:7px}
+header{justify-content:space-between;flex-wrap:wrap;margin-bottom:8px}
+.tools{flex-wrap:wrap}
+button,input[type=date]{font:inherit;font-size:.8rem;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:5px 8px;min-height:34px}
+button{cursor:pointer}button:disabled{opacity:.45;cursor:default}
+.next{border:1px solid var(--line);border-radius:12px;padding:12px}
+#next-task{font-weight:650;margin:4px 0;font-size:.96rem}
+.timer{display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap;margin:4px 0 8px}
+.timer output{font-size:clamp(1.75rem,8vw,2.4rem);line-height:1.1;font-weight:750;letter-spacing:-.045em;font-variant-numeric:tabular-nums;color:var(--green)}
+.timer.late output,.late-text{color:var(--red)}.early-text{color:var(--green)}
+.actions{flex-wrap:wrap;justify-content:space-between}
+.actions button,nav button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:650}
+.actions button{min-height:40px}
+progress{display:block;width:100%;height:5px;margin-top:8px;accent-color:var(--ink)}
+small,.detail{color:var(--muted);font-size:.78rem}
+nav{margin:8px 0 6px}nav button{flex:1}
+.view{max-height:48vh;max-height:min(48dvh,380px);overflow:auto;border:1px solid var(--line);border-radius:9px}
+[hidden]{display:none!important}
+ol{padding:0;margin:0;list-style:none}li+li{border-top:1px solid var(--line)}
+.task,.log-row{display:flex;align-items:center;gap:8px;padding:6px 9px;min-height:40px}
+.task{cursor:pointer}.task.current{background:var(--soft);box-shadow:inset 3px 0 var(--ink)}
+.task.done strong{text-decoration:line-through}
+.task input{width:18px;height:18px;flex:none;margin:0;accent-color:var(--ink)}
+.task strong,.log-row strong,.detail{display:block}
+.task strong,.log-row strong{font-size:.85rem}
+.log-row{align-items:flex-start}.log-row time{font-size:.78rem;font-variant-numeric:tabular-nums;min-width:63px}
+.log-note{padding:7px 9px}
+footer{margin-top:7px;font-size:.74rem;color:var(--muted)}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 </style>
 </head>
 <body>
-<header><h1>Meu roteiro</h1><label>Dia <input id="day" type="date" required></label><button class="reset" id="reset-day" type="button" disabled>Resetar dia</button></header>
+<header>
+  <h1>Meu roteiro</h1>
+  <div class="tools">
+    <input id="day" type="date" aria-label="Data do turno" required>
+    <button id="theme" type="button">Escuro</button>
+    <button id="reset-day" type="button" disabled>Resetar dia</button>
+  </div>
+</header>
 <section class="next" aria-labelledby="next-heading">
   <h2 id="next-heading">Próxima atividade</h2>
   <p id="next-task" aria-live="polite"></p>
@@ -41,11 +58,25 @@ footer{margin-top:14px;font-size:.85rem;color:#becddd}
     <output id="timer-value" aria-live="off"></output>
     <small id="timer-label"></small>
   </div>
-  <button id="complete" type="button">Ticar esta atividade</button>
+  <div class="actions">
+    <button id="complete" type="button">Ticar esta atividade</button>
+    <small id="count"></small>
+  </div>
   <progress id="progress" aria-label="Progresso do roteiro"></progress>
-  <small id="count"></small>
 </section>
-<main id="route"></main>
+<nav aria-label="Exibição do roteiro">
+  <button type="button" data-view="pinto" aria-pressed="true">Pinto</button>
+  <button type="button" data-view="we" aria-pressed="false">WE</button>
+  <button type="button" data-view="log" aria-pressed="false">Log do dia</button>
+</nav>
+<main id="route">
+  <section class="view" id="pinto" aria-label="Pinto"></section>
+  <section class="view" id="we" aria-label="WE" hidden></section>
+  <section class="view" id="log" aria-label="Log do dia" hidden>
+    <p class="detail log-note" id="log-empty">Os checks deste dia aparecem aqui.</p>
+    <ol id="log-list"></ol>
+  </section>
+</main>
 <footer id="storage-status">Marcações salvas neste navegador, por dia do turno.</footer>
 <script>
 'use strict';
@@ -78,8 +109,8 @@ const weTasks = [
 wheelTrips.forEach(([loadIn, loadOut, unloadIn, unloadOut], index) => {
   const trip = index + 1;
   weTasks.push(
-    {id:'we-load-' + trip, title:'Carregar na Trancom · viagem ' + trip, at:loadIn, nextDay:loadIn < '02:00', detail:windowText(loadIn, loadOut)},
-    {id:'we-unload-' + trip, title:'Descarregar na Logix · viagem ' + trip, at:unloadIn, nextDay:unloadIn < '02:00', detail:windowText(unloadIn, unloadOut)},
+    {id:'we-load-' + trip, title:'Carregar na Trancom · viagem ' + trip, at:loadIn, finish:loadOut, nextDay:loadIn < '02:00', detail:windowText(loadIn, loadOut)},
+    {id:'we-unload-' + trip, title:'Descarregar na Logix · viagem ' + trip, at:unloadIn, finish:unloadOut, nextDay:unloadIn < '02:00', detail:windowText(unloadIn, unloadOut)},
   );
   if (trip === 3) {
     weTasks.push({id:'we-break', title:'Fazer intervalo', at:'21:15', until:'22:15', detail:'21:15 → 22:15'});
@@ -87,7 +118,7 @@ wheelTrips.forEach(([loadIn, loadOut, unloadIn, unloadOut], index) => {
 });
 
 const sections = [
-  {title:'Pinto · 05:00–14:00', tasks:[
+  {id:'pinto', tasks:[
     {id:'home', title:'Sair de casa para a entrada da Pinto', detail:'Horário de saída a definir'},
     {id:'pinto-clock', at:'05:00', title:'Bater o cartão na entrada da Pinto', detail:'Turno às 05:00 · Inokuchi-37 Homichō, Toyota'},
     {id:'pinto-test', title:'Fazer o teste de álcool', detail:'Entrada da Pinto'},
@@ -95,10 +126,10 @@ const sections = [
     ...pintoStops.map(([site, bin, entry, exit, bay]) => ({
       id:'pinto-' + site + '-' + bin,
       title:(site === 'Nipatsu' ? 'Carregar em ' : 'Descarregar em ') + site + ' · bin ' + bin,
-      at:entry, detail:windowText(entry, exit) + ' · Vaga ' + bay,
+      at:entry, finish:exit, detail:windowText(entry, exit) + ' · Vaga ' + bay,
     })),
   ]},
-  {title:'WE · Linha de rodas', tasks:weTasks},
+  {id:'we', tasks:weTasks},
 ];
 
 const byId = id => document.getElementById(id);
@@ -114,25 +145,26 @@ function storageKey(id) {
   return 'japanfinance:roteiro:v1:' + day.value + ':' + id;
 }
 
-function isDone(id) {
+function readCheck(id) {
   const key = storageKey(id);
   if (sessionChecks.has(key)) return sessionChecks.get(key);
   try {
-    return localStorage.getItem(key) === '1';
+    return localStorage.getItem(key);
   } catch {
     byId('storage-status').textContent = 'Salvamento indisponível. As marcações duram enquanto esta página estiver aberta.';
-    return false;
+    return null;
   }
 }
 
 function saveCheck(id, checked) {
   const key = storageKey(id);
+  const value = checked ? String(Date.now()) : null;
   try {
-    if (checked) localStorage.setItem(key, '1');
+    if (value) localStorage.setItem(key, value);
     else localStorage.removeItem(key);
     sessionChecks.delete(key);
   } catch {
-    sessionChecks.set(key, checked);
+    sessionChecks.set(key, value);
     byId('storage-status').textContent = 'Salvamento indisponível. As marcações duram enquanto esta página estiver aberta.';
   }
 }
@@ -149,6 +181,11 @@ function deadline(dayKey, time, nextDay) {
   return timestamp + (nextDay ? 86_400_000 : 0);
 }
 
+function formatDuration(seconds) {
+  return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+    .map(part => String(part).padStart(2, '0')).join(':');
+}
+
 function timerState(task, dayKey, now) {
   let target = deadline(dayKey, task.at, task.nextDay);
   let label = 'Até ' + task.at + ' · ' + task.title;
@@ -159,8 +196,7 @@ function timerState(task, dayKey, now) {
   const remaining = target - now;
   const late = remaining < 0;
   const seconds = late ? Math.floor(-remaining / 1000) : Math.ceil(remaining / 1000);
-  const time = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
-    .map(part => String(part).padStart(2, '0')).join(':');
+  const time = formatDuration(seconds);
   return {time, late, label:late ? label + ' · horário passou' : label};
 }
 
@@ -174,22 +210,112 @@ function renderTimer() {
   timer.classList.toggle('late', late);
 }
 
+const japanClock = new Intl.DateTimeFormat('pt-BR', {
+  timeZone:'Asia/Tokyo', hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23',
+});
+const viewButtons = document.querySelectorAll('[data-view]');
+let pinnedView;
+
+function showView(view) {
+  for (const button of viewButtons) {
+    const active = button.dataset.view === view;
+    button.setAttribute('aria-pressed', active);
+    byId(button.dataset.view).hidden = !active;
+  }
+}
+
+for (const button of viewButtons) {
+  button.addEventListener('click', () => {
+    pinnedView = button.dataset.view;
+    showView(pinnedView);
+  });
+}
+
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  byId('theme').textContent = theme === 'dark' ? 'Claro' : 'Escuro';
+}
+
+const themeKey = 'japanfinance:roteiro:theme';
+try {
+  setTheme(localStorage.getItem(themeKey) === 'dark' ? 'dark' : 'light');
+} catch {
+  setTheme('light');
+}
+
+byId('theme').addEventListener('click', () => {
+  const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  setTheme(theme);
+  try { localStorage.setItem(themeKey, theme); } catch { /* Tema mantido na página. */ }
+});
+
+function checkTiming(task, timestamp) {
+  const planned = task.finish ?? task.until ?? task.at;
+  if (!planned) return {text:'Sem horário previsto', className:''};
+  const nextDay = task.nextDay || planned < task.at;
+  const delta = Math.trunc((timestamp - deadline(day.value, planned, nextDay)) / 1000);
+  const result = delta === 0 ? 'No horário' :
+    formatDuration(Math.abs(delta)) + (delta > 0 ? ' de atraso' : ' de antecedência');
+  return {text:result + ' · previsto ' + planned, className:delta > 0 ? 'late-text' : 'early-text'};
+}
+
+function renderLog(entries) {
+  const list = byId('log-list');
+  list.replaceChildren();
+  byId('log-empty').hidden = entries.length > 0;
+  entries.sort((a, b) => (a.timestamp || Infinity) - (b.timestamp || Infinity));
+  let previous;
+  for (const {task, timestamp} of entries) {
+    const row = document.createElement('li');
+    row.className = 'log-row';
+    const time = document.createElement('time');
+    time.textContent = timestamp ? japanClock.format(timestamp) : '—';
+    if (timestamp) time.dateTime = new Date(timestamp).toISOString();
+    const copy = document.createElement('div');
+    const title = document.createElement('strong');
+    title.textContent = task.title;
+    const detail = document.createElement('span');
+    detail.className = 'detail';
+    copy.append(title, detail);
+    if (timestamp) {
+      const timing = checkTiming(task, timestamp);
+      detail.className += ' ' + timing.className;
+      detail.textContent = timing.text;
+      if (previous !== undefined) {
+        const elapsed = formatDuration(Math.floor((timestamp - previous) / 1000));
+        const interval = document.createElement('span');
+        interval.className = 'detail';
+        interval.textContent = elapsed + ' desde o check anterior';
+        copy.append(interval);
+      }
+      previous = timestamp;
+    } else {
+      detail.textContent = 'Check anterior à atualização · sem hora registrada';
+    }
+    row.append(time, copy);
+    list.append(row);
+  }
+}
+
 function render() {
   let next;
   timedTask = undefined;
-  let completed = 0;
+  const entries = [];
   for (const task of tasks) {
-    const done = isDone(task.id);
-    if (done) completed++;
+    const value = readCheck(task.id);
+    if (value) entries.push({task, timestamp:value === '1' ? null : Number(value)});
     else {
       next ??= task;
       if (task.at) timedTask ??= task;
     }
     const {row, checkbox} = controls.get(task.id);
-    checkbox.checked = done;
-    row.classList.toggle('done', done);
+    checkbox.checked = Boolean(value);
+    row.classList.toggle('done', Boolean(value));
     row.classList.toggle('current', next === task);
   }
+  const completed = entries.length;
+  showView(pinnedView ?? (next ? controls.get(next.id).section : 'log'));
+  renderLog(entries);
   byId('next-task').textContent = next ? next.title + ' · ' + next.detail : 'Roteiro concluído';
   renderTimer();
   byId('complete').disabled = !next;
@@ -201,10 +327,6 @@ function render() {
 }
 
 for (const section of sections) {
-  const group = document.createElement('section');
-  group.className = 'section';
-  const heading = document.createElement('h2');
-  heading.textContent = section.title;
   const list = document.createElement('ol');
   for (const task of section.tasks) {
     const item = document.createElement('li');
@@ -229,15 +351,14 @@ for (const section of sections) {
     row.append(checkbox, copy);
     item.append(row);
     list.append(item);
-    controls.set(task.id, {row, checkbox});
+    controls.set(task.id, {row, checkbox, section:section.id});
   }
-  group.append(heading, list);
-  byId('route').append(group);
+  byId(section.id).append(list);
 }
 
 byId('reset-day').addEventListener('click', () => {
   const [year, month, date] = day.value.split('-');
-  if (!confirm('Resetar as marcações de ' + date + '/' + month + '/' + year + '?')) return;
+  if (!confirm('Resetar as marcações e o log de ' + date + '/' + month + '/' + year + '?')) return;
   for (const task of tasks) saveCheck(task.id, false);
   render();
 });
