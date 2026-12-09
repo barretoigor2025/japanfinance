@@ -15,6 +15,10 @@ input[type=date]{font:inherit;background:#19283a;color:inherit;border:1px solid 
 .next{position:sticky;top:0;z-index:1;background:#16364a;border:1px solid #4e9aa8;border-radius:14px;padding:12px;box-shadow:0 5px 16px #101b2ab0}
 .next h2{color:#a8f2e5}.next p{margin:5px 0}
 .next button{font:inherit;font-weight:700;color:#10282b;background:#a8f2e5;border:0;border-radius:8px;padding:9px 14px;min-height:44px}
+.timer{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;margin:8px 0}
+.timer[hidden]{display:none}
+.timer output{font-size:1.45rem;font-weight:750;font-variant-numeric:tabular-nums;color:#a8f2e5}
+.timer.late output{color:#ffc3a9}
 .next button:disabled{opacity:.5}
 progress{width:100%;height:8px;accent-color:#81dfd0}
 small,.detail{color:#becddd}.section{margin-top:15px}.section h2{margin-bottom:7px}
@@ -31,6 +35,10 @@ footer{margin-top:14px;font-size:.85rem;color:#becddd}
 <section class="next" aria-labelledby="next-heading">
   <h2 id="next-heading">Próxima atividade</h2>
   <p id="next-task" aria-live="polite"></p>
+  <div id="timer" class="timer" hidden>
+    <output id="timer-value" aria-live="off"></output>
+    <small id="timer-label"></small>
+  </div>
   <button id="complete" type="button">Ticar esta atividade</button>
   <progress id="progress" aria-label="Progresso do roteiro"></progress>
   <small id="count"></small>
@@ -63,29 +71,29 @@ function windowText(entry, exit) {
 }
 
 const weTasks = [
-  {id:'we-shako', title:'Apresentar-se no shako da WE e sair para a Trancom', detail:'Turno às 17:00 · 愛知県豊田市堤本町太郎治2-11'},
+  {id:'we-shako', at:'17:00', title:'Apresentar-se no shako da WE e sair para a Trancom', detail:'Turno às 17:00 · 愛知県豊田市堤本町太郎治2-11'},
 ];
 wheelTrips.forEach(([loadIn, loadOut, unloadIn, unloadOut], index) => {
   const trip = index + 1;
   weTasks.push(
-    {id:'we-load-' + trip, title:'Carregar na Trancom · viagem ' + trip, detail:windowText(loadIn, loadOut)},
-    {id:'we-unload-' + trip, title:'Descarregar na Logix · viagem ' + trip, detail:windowText(unloadIn, unloadOut)},
+    {id:'we-load-' + trip, title:'Carregar na Trancom · viagem ' + trip, at:loadIn, nextDay:loadIn < '02:00', detail:windowText(loadIn, loadOut)},
+    {id:'we-unload-' + trip, title:'Descarregar na Logix · viagem ' + trip, at:unloadIn, nextDay:unloadIn < '02:00', detail:windowText(unloadIn, unloadOut)},
   );
   if (trip === 3) {
-    weTasks.push({id:'we-break', title:'Fazer intervalo', detail:'21:15 → 22:15'});
+    weTasks.push({id:'we-break', title:'Fazer intervalo', at:'21:15', until:'22:15', detail:'21:15 → 22:15'});
   }
 });
 
 const sections = [
   {title:'Pinto · 05:00–14:00', tasks:[
     {id:'home', title:'Sair de casa para a entrada da Pinto', detail:'Horário de saída a definir'},
-    {id:'pinto-clock', title:'Bater o cartão na entrada da Pinto', detail:'Turno às 05:00 · Inokuchi-37 Homichō, Toyota'},
+    {id:'pinto-clock', at:'05:00', title:'Bater o cartão na entrada da Pinto', detail:'Turno às 05:00 · Inokuchi-37 Homichō, Toyota'},
     {id:'pinto-test', title:'Fazer o teste de álcool', detail:'Entrada da Pinto'},
     {id:'pinto-shako', title:'Retirar o caminhão no shako da Pinto', detail:'Cerca de 5 min de carro a partir da entrada'},
     ...pintoStops.map(([site, bin, entry, exit, bay]) => ({
       id:'pinto-' + site + '-' + bin,
       title:(site === 'Nipatsu' ? 'Carregar em ' : 'Descarregar em ') + site + ' · bin ' + bin,
-      detail:windowText(entry, exit) + ' · Vaga ' + bay,
+      at:entry, detail:windowText(entry, exit) + ' · Vaga ' + bay,
     })),
   ]},
   {title:'WE · Linha de rodas', tasks:weTasks},
@@ -128,19 +136,56 @@ function setDone(id, checked) {
   render();
 }
 
+let timedTask;
+
+function deadline(dayKey, time, nextDay) {
+  const timestamp = Date.parse(dayKey + 'T' + time + ':00+09:00');
+  return timestamp + (nextDay ? 86_400_000 : 0);
+}
+
+function timerState(task, dayKey, now) {
+  let target = deadline(dayKey, task.at, task.nextDay);
+  let label = 'Até ' + task.at + ' · ' + task.title;
+  if (task.until && now >= target) {
+    target = deadline(dayKey, task.until, task.nextDay);
+    label = 'Fim do intervalo às ' + task.until;
+  }
+  const remaining = target - now;
+  const late = remaining < 0;
+  const seconds = late ? Math.floor(-remaining / 1000) : Math.ceil(remaining / 1000);
+  const time = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+    .map(part => String(part).padStart(2, '0')).join(':');
+  return {time, late, label:late ? label + ' · horário passou' : label};
+}
+
+function renderTimer() {
+  const timer = byId('timer');
+  timer.hidden = !timedTask;
+  if (!timedTask) return;
+  const {time, late, label} = timerState(timedTask, day.value, Date.now());
+  byId('timer-value').textContent = time;
+  byId('timer-label').textContent = label;
+  timer.classList.toggle('late', late);
+}
+
 function render() {
   let next;
+  timedTask = undefined;
   let completed = 0;
   for (const task of tasks) {
     const done = isDone(task.id);
     if (done) completed++;
-    else next ??= task;
+    else {
+      next ??= task;
+      if (task.at) timedTask ??= task;
+    }
     const {row, checkbox} = controls.get(task.id);
     checkbox.checked = done;
     row.classList.toggle('done', done);
     row.classList.toggle('current', next === task);
   }
   byId('next-task').textContent = next ? next.title + ' · ' + next.detail : 'Roteiro concluído';
+  renderTimer();
   byId('complete').disabled = !next;
   byId('complete').onclick = next ? () => setDone(next.id, true) : null;
   byId('progress').max = tasks.length;
@@ -184,6 +229,7 @@ day.addEventListener('change', () => {
   render();
 });
 addEventListener('storage', render);
+setInterval(renderTimer, 1000);
 render();
 </script>
 </body>
