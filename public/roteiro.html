@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="./roteiro.webmanifest">
+<link rel="icon" type="image/png" href="./roteiro-192.png">
+<link rel="apple-touch-icon" href="./roteiro-180.png">
+<meta name="apple-mobile-web-app-title" content="Meu roteiro">
 <title>Meu roteiro · Japan Finance</title>
 <style>
 :root{color-scheme:light;font:16px system-ui,sans-serif;--bg:#fff;--ink:#161616;--line:#292929;--muted:#555;--soft:#f4f4f4;--green:#11643b;--red:#a12424;background:var(--bg);color:var(--ink)}
@@ -40,11 +44,43 @@ ol{padding:0;margin:0;list-style:none}li+li{border-top:1px solid var(--line)}
 .log-note{padding:7px 9px}
 footer{margin-top:7px;font-size:.74rem;color:var(--muted)}
 :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+
+/* Compact workspace with a fixed summary above the scrollable activity list. */
+:root{--canvas:#f4f6f3;--hair:#dce1db;--accent:#cbf377;--action:#18231a;--action-ink:#f7faef;--shadow:0 10px 30px #18231a0d}
+:root[data-theme=dark]{--canvas:#101310;--hair:#363c36;--accent:#cbf377;--action:#cbf377;--action-ink:#172113;--shadow:0 10px 28px #0004}
+:root{background:var(--canvas)}
+body{max-width:680px;min-height:100dvh;display:flex;flex-direction:column;padding:12px 12px max(10px,env(safe-area-inset-bottom))}
+header{gap:8px;justify-content:initial}
+header h1{display:flex;align-items:center;gap:9px;margin-right:auto}
+header img{border-radius:11px}
+.tools{gap:5px}
+button,input[type=date]{border-color:var(--hair);border-radius:9px}
+#theme,#reset-day,#install{min-height:36px}
+#install{border-color:var(--line);font-weight:650}
+.next{background:var(--bg);border:1px solid var(--ink);border-radius:19px;padding:13px;box-shadow:var(--shadow)}
+.next h2{color:var(--muted);font-size:.75rem;font-weight:700}
+#next-task{font-size:clamp(.97rem,3.8vw,1.12rem);margin:5px 0;line-height:1.3}
+.timer{padding:7px 9px;min-width:0;border-radius:10px;background:var(--soft);margin:8px 0}
+.timer output{font-size:clamp(1.55rem,7vw,2.05rem);line-height:1}
+.timer small{flex:1 1 115px;min-width:0}
+.actions button{background:var(--action);color:var(--action-ink);border:0;padding:6px 11px}
+progress{height:4px}
+nav{padding:3px;border-radius:12px;gap:3px;background:var(--soft);border:1px solid var(--hair);margin:9px 0 6px}
+nav button{background:transparent;border-color:transparent;min-height:35px}
+nav button[aria-pressed=true]{border-color:var(--hair);background:var(--bg);color:var(--ink);box-shadow:0 1px 3px #0001}
+main{min-height:0}
+.view{background:var(--bg);border-color:var(--hair);border-radius:12px;max-height:clamp(145px,calc(100dvh - 285px),430px)}
+li+li{border-color:var(--hair)}
+.task,.log-row{padding:6px 10px}
+.task.current{box-shadow:inset 3px 0 var(--green)}
+.task.done{color:var(--muted)}
+@media(max-width:480px){.tools{width:100%}}
 </style>
 </head>
 <body>
 <header>
-  <h1>Meu roteiro</h1>
+  <h1><img src="./roteiro-192.png" alt="" width="36" height="36">Meu roteiro</h1>
+  <button id="install" type="button" hidden>Instalar app</button>
   <div class="tools">
     <input id="day" type="date" aria-label="Data do turno" required>
     <button id="theme" type="button">Escuro</button>
@@ -371,6 +407,30 @@ day.addEventListener('change', () => {
 });
 addEventListener('storage', render);
 setInterval(renderTimer, 1000);
+
+const installButton = byId('install');
+let installPrompt;
+addEventListener('beforeinstallprompt', event => {
+  event.preventDefault();
+  installPrompt = event;
+  installButton.hidden = false;
+});
+installButton.addEventListener('click', async () => {
+  const prompt = installPrompt;
+  if (!prompt) return;
+  installPrompt = undefined;
+  installButton.hidden = true;
+  await prompt.prompt();
+});
+addEventListener('appinstalled', () => {
+  installPrompt = undefined;
+  installButton.hidden = true;
+});
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./roteiro-sw.js', {scope:'./roteiro.html'})
+    .catch(error => console.warn('Modo offline indisponível', error));
+}
 render();
 </script>
 </body>
