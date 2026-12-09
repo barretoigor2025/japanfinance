@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101b2a">
+<title>Meu roteiro · Japan Finance</title>
+<style>
+:root{color-scheme:dark;font:16px system-ui,sans-serif;background:#101b2a;color:#edf4fa}
+*{box-sizing:border-box}
+body{max-width:760px;margin:auto;padding:18px 14px 40px}
+h1,h2,p{margin:0} h1{font-size:1.55rem} h2{font-size:1rem}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+input[type=date]{font:inherit;background:#19283a;color:inherit;border:1px solid #496078;border-radius:8px;padding:8px}
+.next{position:sticky;top:0;z-index:1;background:#16364a;border:1px solid #4e9aa8;border-radius:14px;padding:12px;box-shadow:0 5px 16px #101b2ab0}
+.next h2{color:#a8f2e5}.next p{margin:5px 0}
+.next button{font:inherit;font-weight:700;color:#10282b;background:#a8f2e5;border:0;border-radius:8px;padding:9px 14px;min-height:44px}
+.next button:disabled{opacity:.5}
+progress{width:100%;height:8px;accent-color:#81dfd0}
+small,.detail{color:#becddd}.section{margin-top:15px}.section h2{margin-bottom:7px}
+ol{padding:0;margin:0;list-style:none}li+li{margin-top:4px}
+.task{display:flex;align-items:center;gap:10px;padding:8px 10px;min-height:48px;background:#19283a;border:1px solid transparent;border-radius:9px;cursor:pointer}
+.task.current{border-color:#81dfd0}.task.done strong{text-decoration:line-through}.task.done{color:#bac9d5}
+.task input{width:21px;height:21px;flex:none;margin:0;accent-color:#81dfd0}.task strong,.detail{display:block}.detail{font-size:.83rem}
+footer{margin-top:14px;font-size:.85rem;color:#becddd}
+:focus-visible{outline:2px solid #a8f2e5;outline-offset:3px}
+</style>
+</head>
+<body>
+<header><h1>Meu roteiro</h1><label>Dia <input id="day" type="date" required></label></header>
+<section class="next" aria-labelledby="next-heading">
+  <h2 id="next-heading">Próxima atividade</h2>
+  <p id="next-task" aria-live="polite"></p>
+  <button id="complete" type="button">Ticar esta atividade</button>
+  <progress id="progress" aria-label="Progresso do roteiro"></progress>
+  <small id="count"></small>
+</section>
+<main id="route"></main>
+<footer id="storage-status">Marcações salvas neste navegador, por dia do turno.</footer>
+<script>
+'use strict';
+
+const pintoStops = [
+  ['Nipatsu', 2, '05:50', '06:40', 4],
+  ['Naruko', 1, '07:10', '07:40', 3],
+  ['Sanage', 2, '07:50', '08:30', 1],
+  ['Nipatsu', 4, '10:10', '11:00', 2],
+  ['Sanage', 4, '11:25', '12:05', 1],
+  ['Naruko', 2, '12:10', '12:40', 3],
+  ['Nipatsu', 6, '13:00', '13:50', 4],
+];
+const wheelTrips = [
+  ['18:00', '18:20', '18:35', '18:55'],
+  ['19:10', '19:30', '19:45', '20:05'],
+  ['20:20', '20:40', '20:55', '21:15'],
+  ['22:30', '22:50', '23:05', '23:25'],
+  ['23:40', '00:00', '00:15', '00:35'],
+  ['00:50', '01:10', '01:25', '01:45'],
+];
+
+function windowText(entry, exit) {
+  return entry + ' → ' + exit + (exit < '02:00' ? ' (+1 dia)' : '');
+}
+
+const weTasks = [
+  {id:'we-shako', title:'Apresentar-se no shako da WE e sair para a Trancom', detail:'Turno às 17:00 · 愛知県豊田市堤本町太郎治2-11'},
+];
+wheelTrips.forEach(([loadIn, loadOut, unloadIn, unloadOut], index) => {
+  const trip = index + 1;
+  weTasks.push(
+    {id:'we-load-' + trip, title:'Carregar na Trancom · viagem ' + trip, detail:windowText(loadIn, loadOut)},
+    {id:'we-unload-' + trip, title:'Descarregar na Logix · viagem ' + trip, detail:windowText(unloadIn, unloadOut)},
+  );
+  if (trip === 3) {
+    weTasks.push({id:'we-break', title:'Fazer intervalo', detail:'21:15 → 22:15'});
+  }
+});
+
+const sections = [
+  {title:'Pinto · 05:00–14:00', tasks:[
+    {id:'home', title:'Sair de casa para a entrada da Pinto', detail:'Horário de saída a definir'},
+    {id:'pinto-clock', title:'Bater o cartão na entrada da Pinto', detail:'Turno às 05:00 · Inokuchi-37 Homichō, Toyota'},
+    {id:'pinto-test', title:'Fazer o teste de álcool', detail:'Entrada da Pinto'},
+    {id:'pinto-shako', title:'Retirar o caminhão no shako da Pinto', detail:'Cerca de 5 min de carro a partir da entrada'},
+    ...pintoStops.map(([site, bin, entry, exit, bay]) => ({
+      id:'pinto-' + site + '-' + bin,
+      title:(site === 'Nipatsu' ? 'Carregar em ' : 'Descarregar em ') + site + ' · bin ' + bin,
+      detail:windowText(entry, exit) + ' · Vaga ' + bay,
+    })),
+  ]},
+  {title:'WE · Linha de rodas', tasks:weTasks},
+];
+
+const byId = id => document.getElementById(id);
+const tasks = sections.flatMap(section => section.tasks);
+const controls = new Map();
+const sessionChecks = new Map();
+const day = byId('day');
+const japanDate = new Date(Date.now() + 9 * 60 * 60 * 1000);
+if (japanDate.getUTCHours() < 2) japanDate.setUTCDate(japanDate.getUTCDate() - 1);
+day.value = japanDate.toISOString().slice(0, 10);
+
+function storageKey(id) {
+  return 'japanfinance:roteiro:v1:' + day.value + ':' + id;
+}
+
+function isDone(id) {
+  const key = storageKey(id);
+  if (sessionChecks.has(key)) return sessionChecks.get(key);
+  try {
+    return localStorage.getItem(key) === '1';
+  } catch {
+    byId('storage-status').textContent = 'Salvamento indisponível. As marcações duram enquanto esta página estiver aberta.';
+    return false;
+  }
+}
+
+function setDone(id, checked) {
+  const key = storageKey(id);
+  try {
+    if (checked) localStorage.setItem(key, '1');
+    else localStorage.removeItem(key);
+    sessionChecks.delete(key);
+  } catch {
+    sessionChecks.set(key, checked);
+    byId('storage-status').textContent = 'Salvamento indisponível. As marcações duram enquanto esta página estiver aberta.';
+  }
+  render();
+}
+
+function render() {
+  let next;
+  let completed = 0;
+  for (const task of tasks) {
+    const done = isDone(task.id);
+    if (done) completed++;
+    else next ??= task;
+    const {row, checkbox} = controls.get(task.id);
+    checkbox.checked = done;
+    row.classList.toggle('done', done);
+    row.classList.toggle('current', next === task);
+  }
+  byId('next-task').textContent = next ? next.title + ' · ' + next.detail : 'Roteiro concluído';
+  byId('complete').disabled = !next;
+  byId('complete').onclick = next ? () => setDone(next.id, true) : null;
+  byId('progress').max = tasks.length;
+  byId('progress').value = completed;
+  byId('count').textContent = completed + ' de ' + tasks.length + ' atividades feitas';
+}
+
+for (const section of sections) {
+  const group = document.createElement('section');
+  group.className = 'section';
+  const heading = document.createElement('h2');
+  heading.textContent = section.title;
+  const list = document.createElement('ol');
+  for (const task of section.tasks) {
+    const item = document.createElement('li');
+    const row = document.createElement('label');
+    row.className = 'task';
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.addEventListener('change', () => setDone(task.id, checkbox.checked));
+    const copy = document.createElement('span');
+    const title = document.createElement('strong');
+    title.textContent = task.title;
+    const detail = document.createElement('span');
+    detail.className = 'detail';
+    detail.textContent = task.detail;
+    copy.append(title, detail);
+    row.append(checkbox, copy);
+    item.append(row);
+    list.append(item);
+    controls.set(task.id, {row, checkbox});
+  }
+  group.append(heading, list);
+  byId('route').append(group);
+}
+
+let selectedDay = day.value;
+day.addEventListener('change', () => {
+  if (day.validity.valid) selectedDay = day.value;
+  else day.value = selectedDay;
+  render();
+});
+addEventListener('storage', render);
+render();
+</script>
+</body>
+</html>
