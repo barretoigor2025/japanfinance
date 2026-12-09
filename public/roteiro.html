@@ -12,6 +12,8 @@ body{max-width:760px;margin:auto;padding:18px 14px 40px}
 h1,h2,p{margin:0} h1{font-size:1.55rem} h2{font-size:1rem}
 header{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
 input[type=date]{font:inherit;background:#19283a;color:inherit;border:1px solid #496078;border-radius:8px;padding:8px}
+.reset{font:inherit;font-size:.82rem;color:#d7e4ef;background:#19283a;border:1px solid #496078;border-radius:8px;padding:7px 10px;min-height:36px}
+.reset:disabled{opacity:.5}
 .next{position:sticky;top:0;z-index:1;background:#16364a;border:1px solid #4e9aa8;border-radius:14px;padding:12px;box-shadow:0 5px 16px #101b2ab0}
 .next h2{color:#a8f2e5}.next p{margin:5px 0}
 .next button{font:inherit;font-weight:700;color:#10282b;background:#a8f2e5;border:0;border-radius:8px;padding:9px 14px;min-height:44px}
@@ -31,7 +33,7 @@ footer{margin-top:14px;font-size:.85rem;color:#becddd}
 </style>
 </head>
 <body>
-<header><h1>Meu roteiro</h1><label>Dia <input id="day" type="date" required></label></header>
+<header><h1>Meu roteiro</h1><label>Dia <input id="day" type="date" required></label><button class="reset" id="reset-day" type="button" disabled>Resetar dia</button></header>
 <section class="next" aria-labelledby="next-heading">
   <h2 id="next-heading">Próxima atividade</h2>
   <p id="next-task" aria-live="polite"></p>
@@ -123,7 +125,7 @@ function isDone(id) {
   }
 }
 
-function setDone(id, checked) {
+function saveCheck(id, checked) {
   const key = storageKey(id);
   try {
     if (checked) localStorage.setItem(key, '1');
@@ -133,6 +135,10 @@ function setDone(id, checked) {
     sessionChecks.set(key, checked);
     byId('storage-status').textContent = 'Salvamento indisponível. As marcações duram enquanto esta página estiver aberta.';
   }
+}
+
+function setDone(id, checked) {
+  saveCheck(id, checked);
   render();
 }
 
@@ -188,6 +194,7 @@ function render() {
   renderTimer();
   byId('complete').disabled = !next;
   byId('complete').onclick = next ? () => setDone(next.id, true) : null;
+  byId('reset-day').disabled = completed === 0;
   byId('progress').max = tasks.length;
   byId('progress').value = completed;
   byId('count').textContent = completed + ' de ' + tasks.length + ' atividades feitas';
@@ -205,7 +212,13 @@ for (const section of sections) {
     row.className = 'task';
     const checkbox = document.createElement('input');
     checkbox.type = 'checkbox';
-    checkbox.addEventListener('change', () => setDone(task.id, checkbox.checked));
+    checkbox.addEventListener('change', () => {
+      if (!checkbox.checked && !confirm('Desmarcar esta atividade?\n\n' + task.title)) {
+        checkbox.checked = true;
+        return;
+      }
+      setDone(task.id, checkbox.checked);
+    });
     const copy = document.createElement('span');
     const title = document.createElement('strong');
     title.textContent = task.title;
@@ -221,6 +234,13 @@ for (const section of sections) {
   group.append(heading, list);
   byId('route').append(group);
 }
+
+byId('reset-day').addEventListener('click', () => {
+  const [year, month, date] = day.value.split('-');
+  if (!confirm('Resetar as marcações de ' + date + '/' + month + '/' + year + '?')) return;
+  for (const task of tasks) saveCheck(task.id, false);
+  render();
+});
 
 let selectedDay = day.value;
 day.addEventListener('change', () => {
