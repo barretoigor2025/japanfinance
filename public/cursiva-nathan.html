@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6f7f2">
+<title>Cursiva com Nathan</title>
+<style>
+:root{color-scheme:light;--paper:#f6f7f2;--white:#fff;--ink:#193b35;--muted:#4e665e;--line:#d9e4dd;--green:#195c48;--mint:#e4efe4;--yellow:#f8edcf}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.4 system-ui,sans-serif}
+main{width:min(100% - 24px,610px);margin:0 auto;padding:14px 0 max(14px,env(safe-area-inset-bottom))}
+header,.row,.heading,.tools{display:flex;align-items:center;gap:8px}header,.heading{justify-content:space-between}
+header{padding:2px 2px 10px}h1,h2,p{margin:0}h1{font:700 clamp(22px,5vw,32px)/1.1 Georgia,serif}h2{font-size:1.12rem}
+small,.hint{color:var(--muted);font-size:.88rem}#progress{white-space:nowrap;font-size:.83rem;font-weight:700;padding:5px 9px;border-radius:30px;background:var(--mint)}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:#e7ece5;border-radius:14px;padding:4px;margin-bottom:9px}
+button,select{font:inherit;color:inherit;border:1px solid var(--line);border-radius:10px;background:var(--white);min-height:43px;padding:5px 10px;cursor:pointer}
+button{font-weight:650}button:disabled{opacity:.5;cursor:default}
+button:focus-visible,select:focus-visible,canvas:focus-visible{outline:3px solid #b97f21;outline-offset:2px}
+nav button{padding:4px 2px;border:0;background:transparent;font-size:.91rem}
+nav button[aria-pressed=true]{background:var(--white);box-shadow:0 1px 4px #183b3522}
+article{background:var(--white);border:1px solid var(--line);border-radius:19px;padding:clamp(10px,3vw,18px);box-shadow:0 5px 22px #193b3509}
+.row{flex-wrap:wrap;margin-top:8px}.spread{justify-content:space-between}.row label{display:flex;align-items:center;gap:6px;font-size:.89rem}
+#item{max-width:140px}#stage{margin:9px 0 7px;border-radius:13px;overflow:hidden;position:relative;border:1px solid #e4ebe3;background:#fcfdf9}
+#model,#ink{width:100%;height:clamp(140px,30svh,240px);display:block}#ink{position:absolute;inset:0;touch-action:none;cursor:crosshair}
+#ink[hidden],[hidden]{display:none!important}.tools{display:grid;grid-template-columns:1fr 1fr 1.25fr;margin-top:9px}
+.primary{background:var(--green);border-color:var(--green);color:#fff}.done{background:var(--mint);border-color:var(--mint);color:var(--ink)}
+#task{min-height:2.8em;font-size:.94rem}.group{display:flex;gap:3px;background:var(--paper);padding:3px;border-radius:12px}
+.group button{font-size:.88rem;min-height:38px;padding:4px 7px;background:transparent;border-color:transparent}
+.group button[aria-pressed=true]{background:#fff;border-color:var(--line)}#status{min-height:1.3em;margin-top:6px}
+#cards{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:10px 0}#cards button{position:relative;height:clamp(52px,12svh,104px);padding:0;background:var(--mint);font-size:1.35rem}
+#cards button.open{background:var(--white)}#cards button.match{background:var(--yellow);opacity:1}#cards canvas{width:100%;height:100%;display:block}
+@media(max-width:365px){.row label{gap:4px}#item{max-width:108px}.tools button{padding-inline:4px}}
+@media(max-height:560px) and (orientation:landscape){main{width:min(100% - 20px,750px);padding-block:7px}header{padding-bottom:5px}#model,#ink{height:124px}}
+</style>
+</head>
+<body>
+<main>
+<header><div><small>Caderno de cursiva</small><h1>Vamos escrever, Nathan?</h1></div><span id="progress"></span></header>
+<nav aria-label="Atividades">
+<button data-mode="ver" aria-pressed="true">Aprender</button><button data-mode="tracar" aria-pressed="false">Traçar</button><button data-mode="papel" aria-pressed="false">Papel</button><button data-mode="jogo" aria-pressed="false">Memória</button>
+</nav>
+<article id="lesson">
+<div class="heading"><h2 id="title">Aprender</h2><div class="group" role="group" aria-label="Tipo de exercício"><button data-kind="letras" aria-pressed="true">Letras</button><button data-kind="silabas" aria-pressed="false">Junções</button><button data-kind="palavras" aria-pressed="false">Palavras</button></div></div>
+<div class="row spread">
+<label>Modelo <select id="item" aria-label="Escolher modelo"></select></label>
+<label id="caseLabel">Forma <select id="letterCase" aria-label="Forma da letra"><option value="lower">minúscula</option><option value="upper">maiúscula</option></select></label>
+</div>
+<div id="stage"><canvas id="model" role="img"></canvas><canvas id="ink" hidden aria-label="Área para seguir a letra pontilhada com o dedo"></canvas></div>
+<p id="task"></p>
+<div class="row spread"><button id="previous" aria-label="Modelo anterior">Anterior</button><button id="action"></button><button id="next" aria-label="Próximo modelo">Próximo</button></div>
+<div class="tools"><button data-jump="ver">Aprender</button><button data-jump="tracar">Traçar</button><button class="primary" id="complete">Fiz o treino</button></div>
+<p class="hint" id="status" role="status"></p>
+</article>
+<article id="game" hidden>
+<div class="heading"><h2>Memória</h2><button id="reset">Nova rodada</button></div>
+<p>Nathan, encontre os pares. Cada letra de forma tem uma parceira cursiva.</p>
+<div id="cards" aria-label="Cartas do jogo"></div>
+<p class="hint" id="gameStatus" role="status"></p>
+</article>
+</main>
+<script>
+'use strict';
+// Cada letra usa coordenadas de um caderno de quatro linhas.
+// A primeira linha começa em y=12, o corpo em y=36 e a base em y=68.
+const lowercase = {
+ a:[43,'M0 68 Q8 65 17 46 C25 31 37 34 35 47 C34 59 23 70 16 68 C7 66 11 51 17 46 M35 37 Q28 54 30 64 Q32 72 43 68'],
+ b:[42,'M0 68 C13 61 35 13 29 12 C19 8 12 37 9 55 C5 77 28 70 33 52 C37 37 26 34 24 44 C21 54 33 56 42 51 M42 51 Q36 62 42 68'],
+ c:[33,'M0 68 Q7 66 14 51 C19 38 32 34 31 43 C30 51 24 49 24 46 M14 51 C1 74 21 73 33 68'],
+ d:[44,'M0 68 Q9 64 18 47 C25 32 39 35 35 48 C31 60 23 70 15 68 C7 66 11 52 18 47 M34 50 Q40 33 49 12 Q34 44 31 61 Q30 73 44 68'],
+ e:[32,'M0 68 C12 64 35 43 24 41 C15 39 8 53 8 61 C9 72 21 72 32 68'],
+ f:[39,'M0 68 C15 59 39 12 31 12 C19 10 15 43 12 62 C9 77 2 96 10 96 C19 95 30 72 26 62 C24 57 18 60 17 66 Q23 76 39 68'],
+ g:[43,'M0 68 Q8 66 18 47 C26 32 38 36 35 48 C31 62 22 70 15 68 C7 66 12 52 18 47 M36 39 C31 53 25 96 14 95 C5 94 14 80 26 74 Q35 71 43 68'],
+ h:[44,'M0 68 C15 58 38 10 29 12 C18 12 9 45 8 68 C17 46 26 34 33 38 C41 42 24 64 33 68 Q37 71 44 68'],
+ i:[26,'M0 68 Q9 63 15 38 Q6 59 9 65 Q13 73 26 68 M18 27 L18 29'],
+ j:[29,'M0 68 Q10 62 18 38 C13 56 9 98 0 94 C-8 91 4 78 15 74 L29 68 M21 27 L21 29'],
+ k:[43,'M0 68 C14 60 38 11 29 12 C18 13 10 47 8 68 Q17 42 28 38 C42 34 39 49 19 53 C30 49 32 55 29 62 Q26 72 43 68'],
+ l:[28,'M0 68 C13 61 37 12 28 12 C19 11 8 39 8 56 Q8 76 28 68'],
+ m:[61,'M0 68 Q8 60 13 43 Q19 31 21 42 Q21 52 14 68 C24 47 33 33 39 39 Q44 43 32 68 C43 46 53 34 57 39 C62 45 48 61 52 67 Q55 71 61 68'],
+ n:[43,'M0 68 Q8 60 13 43 Q19 31 21 42 Q21 52 14 68 C25 45 36 32 39 40 C43 47 28 65 34 68 Q38 70 43 68'],
+ o:[40,'M0 68 Q7 62 13 47 C21 31 37 35 33 50 C28 66 18 72 11 67 C4 62 11 44 22 39 C17 47 24 57 34 54 Q39 56 40 68'],
+ p:[46,'M0 68 Q12 55 18 37 Q12 66 5 95 M12 66 C21 43 33 32 38 40 C43 50 30 72 20 67 Q14 63 22 62 Q34 73 46 68'],
+ q:[45,'M0 68 Q8 63 18 47 C25 32 39 35 35 48 C31 61 22 70 15 68 C7 66 11 52 18 47 M36 39 C31 54 22 93 28 95 C36 96 37 78 32 72 Q37 70 45 68'],
+ r:[36,'M0 68 Q12 59 17 41 C21 30 27 40 20 46 Q24 51 32 43 C24 54 20 64 25 68 Q29 71 36 68'],
+ s:[36,'M0 68 Q11 59 22 39 C27 31 29 37 23 42 C21 52 31 61 24 67 C19 74 8 67 14 62 Q20 58 25 66 Q28 71 36 68'],
+ t:[29,'M0 68 Q10 64 17 44 L23 25 C16 43 8 62 14 67 Q18 72 29 68 M10 43 L29 43'],
+ u:[46,'M0 68 Q8 62 16 39 C13 48 5 65 12 68 C20 72 30 52 36 38 C31 50 26 63 32 68 Q37 71 46 68'],
+ v:[39,'M0 68 Q8 61 14 43 Q21 31 22 40 C20 50 13 64 19 68 C26 73 43 40 34 37 C28 36 27 51 35 53 Q39 56 39 68'],
+ w:[56,'M0 68 Q10 60 17 39 C15 48 6 67 14 69 C23 70 32 51 36 39 C32 50 22 69 33 69 C44 69 56 39 49 37 C43 36 44 52 51 53 Q55 57 56 68'],
+ x:[43,'M0 68 Q10 63 16 46 C20 35 30 34 30 44 C30 54 19 61 22 66 Q26 73 43 68 M37 39 Q25 53 9 69'],
+ y:[44,'M0 68 Q9 62 16 39 C13 49 5 66 13 68 C23 71 31 49 36 39 C31 56 23 96 13 95 C4 94 14 81 26 75 L44 68'],
+ z:[40,'M0 68 Q13 58 21 39 Q27 43 35 39 C28 47 23 52 19 54 C33 51 33 66 23 83 C15 98 5 98 8 90 Q13 78 40 68']
+};
+const uppercase = {
+ A:[59,'M0 68 C19 68 27 31 50 13 C41 28 28 62 42 68 Q50 70 59 68 M15 49 Q30 45 49 49'],
+ B:[58,'M4 67 C17 59 22 31 33 16 M12 26 C24 8 53 9 53 24 C53 35 39 40 31 40 C53 37 56 52 47 61 C36 73 11 71 13 61 Q16 51 30 59 M47 65 Q52 70 58 68'],
+ C:[53,'M42 27 C58 8 35 8 22 18 C8 29 0 52 10 63 C21 75 39 66 53 68'],
+ D:[61,'M4 68 C16 64 19 34 30 17 M10 27 C25 8 56 8 56 31 C57 51 34 73 14 68 C4 66 6 59 15 59 Q34 73 61 68'],
+ E:[52,'M45 25 C55 12 41 9 29 17 C18 24 17 38 31 39 C12 38 3 50 8 61 C14 73 36 69 52 68'],
+ F:[52,'M2 65 C10 76 24 65 30 45 L38 17 M9 27 C14 12 28 11 42 15 Q51 18 56 13 M18 40 Q33 36 45 40 M30 48 Q24 72 52 68'],
+ G:[57,'M45 24 C60 8 39 8 25 17 C9 27 0 51 10 63 C22 77 43 63 48 43 C44 60 39 88 25 88 C18 88 24 77 36 75 L57 68'],
+ H:[62,'M3 27 C13 12 34 7 26 25 C21 37 10 55 8 68 M27 42 Q40 39 53 42 M60 12 C50 22 37 59 45 67 Q49 71 62 68'],
+ I:[42,'M9 26 C18 10 41 8 36 23 C30 39 24 59 15 66 C5 73 -1 65 6 60 Q15 55 25 64 Q30 70 42 68'],
+ J:[49,'M12 28 C23 9 48 8 46 20 C42 39 31 94 15 93 C1 92 6 74 24 73 L49 68'],
+ K:[60,'M4 26 C13 12 32 8 27 22 Q22 39 9 68 M59 12 C46 15 30 36 23 46 C36 36 42 40 40 50 C38 63 42 72 60 68'],
+ L:[53,'M9 53 C24 50 53 14 42 12 C29 8 16 32 17 53 C17 67 10 75 4 66 C0 59 9 53 20 59 Q36 72 53 68'],
+ M:[74,'M2 68 C16 61 19 18 33 13 C41 11 31 45 28 62 C38 40 52 14 59 13 C68 11 47 59 53 66 Q60 73 74 68'],
+ N:[64,'M2 68 C17 62 22 18 32 13 C41 10 30 55 39 65 C45 72 50 43 59 20 Q63 12 67 13 M44 66 Q53 72 64 68'],
+ O:[60,'M43 14 C22 3 4 30 6 50 C7 66 24 74 39 62 C53 52 63 21 48 14 C34 7 24 21 29 32 Q33 40 46 36 M39 62 Q46 72 60 68'],
+ P:[57,'M5 68 C16 64 20 34 32 17 M11 27 C24 10 53 8 53 25 C53 41 30 48 22 42 Q21 72 57 68'],
+ Q:[61,'M46 16 C25 2 6 28 6 49 C6 67 22 74 39 62 C55 50 61 22 48 15 C35 9 25 24 32 34 M20 54 C39 47 37 76 61 68'],
+ R:[59,'M5 68 C16 64 20 34 31 17 M11 27 C23 10 54 9 53 25 C53 37 34 43 24 40 C39 38 33 66 47 68 Q52 71 59 68'],
+ S:[52,'M45 28 C58 14 44 8 31 16 C14 27 20 39 34 43 C50 48 40 68 20 69 C3 70 1 54 15 52 M29 68 Q39 71 52 68'],
+ T:[53,'M3 26 C13 8 39 12 55 17 M36 15 C24 28 27 62 14 67 C7 70 2 65 8 60 M20 66 Q35 72 53 68'],
+ U:[63,'M4 27 C12 16 30 7 26 20 C22 35 6 61 15 67 C28 76 48 42 56 13 C46 35 36 63 44 68 Q51 72 63 68'],
+ V:[57,'M1 25 C10 9 28 10 27 21 C25 34 14 62 23 68 C36 76 60 24 53 14 C49 8 42 17 43 26 M28 68 Q43 72 57 68'],
+ W:[81,'M0 25 C9 9 27 9 25 22 C19 40 12 64 21 68 C31 73 46 39 49 21 C44 43 36 68 45 69 C60 70 80 20 71 13 C65 9 59 20 61 25 M51 67 Q69 73 81 68'],
+ X:[60,'M4 24 C15 9 31 10 32 24 C33 42 17 63 29 68 Q40 73 60 68 M57 13 C39 22 23 57 5 68'],
+ Y:[60,'M3 27 C14 12 31 8 27 21 C22 37 9 52 17 59 C29 69 47 36 54 13 C47 35 35 91 19 93 C9 94 12 79 31 75 L60 68'],
+ Z:[58,'M5 25 C17 12 28 11 39 15 Q49 19 57 13 C41 24 30 39 16 51 C27 46 42 43 44 53 C48 70 20 96 10 92 C0 86 15 76 58 68']
+};
+const accents = {'á':['a','M21 28 L29 20'],'à':['a','M27 28 L20 20'],'â':['a','M19 28 L25 21 L31 28'],'ã':['a','M18 28 Q22 21 26 25 T34 23'],'é':['e','M17 32 L25 24'],'ê':['e','M13 32 L20 25 L26 32'],'í':['i','M14 29 L22 21'],'ó':['o','M21 29 L29 21'],'ô':['o','M17 29 L24 22 L31 29'],'õ':['o','M17 29 Q21 22 25 26 T33 24'],'ú':['u','M23 29 L32 21'],'ç':['c','M17 69 L14 75 Q23 74 19 81 Q16 84 12 81']};
+const letters = 'abcdefghijklmnopqrstuvwxyz'.split('');
+const groups = {
+ letras:letters,
+ silabas:'ba be bi bo bu ca ce ci co cu da de di do du fa fe fi fo fu ga ge gi go gu ha he hi ho hu ja je ji jo ju la le li lo lu ma me mi mo mu na ne ni no nu pa pe pi po pu qua que qui ra re ri ro ru sa se si so su ta te ti to tu va ve vi vo vu xa xe xi xo xu za ze zi zo zu bra bre bri bro bru cha che chi cho chu lha lhe lhi lho lhu nha nhe nhi nho nhu tra tre tri tro tru'.split(' '),
+ palavras:['Nathan','casa','bola','dado','gato','chuva','folha','ninho','trigo','maçã','café','mão','pão','avô','avó','lápis','coração']
+};
+const tips = {a:'Faça a volta do a e saia pela linha de baixo.',i:'Faça o corpo do i e depois coloque o pingo.',j:'Desça abaixo da linha antes de voltar. Termine com o pingo.',l:'Suba até a linha de cima e volte fazendo a laçada.',t:'Faça o corpo do t e risque o traço horizontal por último.',g:'Depois da volta, faça a laçada abaixo da linha.',b:'Observe a laçada que sobe e a volta menor do b.'};
+const byId = id => document.getElementById(id);
+const app = {mode:'ver',kind:'letras',indices:{letras:0,silabas:0,palavras:0},letterCase:'lower',marks:[],lines:[],animation:null};
+const storageKey = 'cursiva-nathan-v1';
+try {
+ const saved = JSON.parse(localStorage.getItem(storageKey));
+ if (Array.isArray(saved?.marks)) app.marks = saved.marks.filter(mark => typeof mark === 'string');
+ for (const kind of Object.keys(groups)) {
+  const index = saved?.indices?.[kind];
+  if (Number.isInteger(index) && index >= 0 && index < groups[kind].length) app.indices[kind] = index;
+ }
+} catch {}
+function save(){try{localStorage.setItem(storageKey,JSON.stringify({marks:app.marks,indices:app.indices}));}catch{}}
+const selection = () => groups[app.kind][app.indices[app.kind]];
+const word = () => app.kind === 'letras' && app.letterCase === 'upper' ? selection().toUpperCase() : selection();
+const key = () => app.kind + ':' + word();
+const ns = 'http://www.w3.org/2000/svg';
+const pathCache = new Map();
+function strokesFor(data) {
+ if (!pathCache.has(data)) {
+  const strokes = data.match(/M[^M]+/g).map(d => {
+   const path = document.createElementNS(ns,'path');
+   path.setAttribute('d',d);
+   const length = path.getTotalLength();
+   const points = Array.from({length:Math.ceil(length/1.2)+1},(_,i)=>path.getPointAtLength(Math.min(i*1.2,length)));
+   return {d,length,points};
+  });
+  pathCache.set(data,strokes);
+ }
+ return pathCache.get(data);
+}
+function geometry(value){
+ let width = 0;
+ const strokes = [];
+ let details = [];
+ for (const char of value) {
+  const accent = accents[char];
+  const letter = accent ? accent[0] : char;
+  const glyph = lowercase[letter] || uppercase[letter];
+  if (!glyph) continue;
+  const parts = strokesFor(glyph[1]);
+  let last = parts.length;
+  if ('ijtx'.includes(letter)) last--;
+  for (const part of parts.slice(0,last)) strokes.push({...part,x:width});
+  for (const part of parts.slice(last)) {
+   if (char === 'í') continue;
+   details.push({...part,x:width});
+  }
+  if (accent) details.push({...strokesFor(accent[1])[0],x:width});
+  width += glyph[0];
+ }
+ return {width,strokes:strokes.concat(details)};
+}
+function surface(canvas){
+ const box = canvas.getBoundingClientRect();
+ const density = Math.min(window.devicePixelRatio || 1,3);
+ const w = Math.round(box.width*density);
+ const h = Math.round(box.height*density);
+ if (canvas.width !== w) canvas.width = w;
+ if (canvas.height !== h) canvas.height = h;
+ const ctx = canvas.getContext('2d');
+ ctx.setTransform(density,0,0,density,0,0);
+ ctx.clearRect(0,0,box.width,box.height);
+ return {ctx,w:box.width,h:box.height};
+}
+function drawModel(canvas,value,{dotted=false,visible=Infinity,guides=true}={}){
+ const {ctx,w,h} = surface(canvas);
+ const shape = geometry(value);
+ const scale = Math.min((w-(guides?32:12))/(shape.width+28),h/(guides?113:112),guides?2.3:1);
+ if (scale <= 0) return 0;
+ ctx.translate((w-shape.width*scale)/2,(h-108*scale)/2);
+ ctx.scale(scale,scale);
+ if (guides) {
+  ctx.lineWidth = 1/scale;
+  for(const y of [12,36,68,96]){
+   ctx.strokeStyle = y === 68 ? '#a9c4b2' : '#dce7dc';
+   ctx.setLineDash(y === 36 ? [4,4] : []);
+   ctx.beginPath();ctx.moveTo(-w/scale,y);ctx.lineTo(w/scale,y);ctx.stroke();
+  }
+ }
+ ctx.lineCap='round';ctx.lineJoin='round';ctx.lineWidth=dotted?2.5:2.9;
+ ctx.strokeStyle=dotted?'#a3b9ab':'#21604c';
+ ctx.setLineDash(dotted?[0.1,5.8]:[]);
+ for(const stroke of shape.strokes){
+  if(visible <= 0) break;
+  ctx.save();ctx.translate(stroke.x,0);
+  if(visible >= stroke.length) ctx.stroke(new Path2D(stroke.d));
+  else {
+   ctx.beginPath();
+   for(const point of stroke.points.slice(0,Math.floor(visible/1.2)+1)) ctx.lineTo(point.x,point.y);
+   ctx.stroke();
+  }
+  ctx.restore();
+  visible-=stroke.length;
+ }
+ if(dotted && shape.strokes.length){
+  const first=shape.strokes[0].points[0];
+  ctx.fillStyle='#287a61';ctx.beginPath();ctx.arc(first.x,first.y,2.8,0,Math.PI*2);ctx.fill();
+ }
+ return shape.strokes.reduce((total,stroke)=>total+stroke.length,0);
+}
+function repaint(){
+ if(app.mode === 'jogo') {drawCards();return;}
+ drawModel(byId('model'),word(),{dotted:app.mode==='tracar'});
+ if(app.mode==='tracar') drawInk();
+}
+function render(){
+ cancelAnimationFrame(app.animation);
+ document.querySelectorAll('[data-mode]').forEach(button=>button.setAttribute('aria-pressed',button.dataset.mode===app.mode));
+ document.querySelectorAll('[data-kind]').forEach(button=>button.setAttribute('aria-pressed',button.dataset.kind===app.kind));
+ const gaming=app.mode==='jogo';
+ byId('lesson').hidden=gaming;byId('game').hidden=!gaming;
+ const practiced=letters.filter(letter=>app.marks.includes('letras:'+letter)&&app.marks.includes('letras:'+letter.toUpperCase())).length;
+ byId('progress').textContent=practiced+'/26 letras';
+ byId('progress').title='Letras treinadas nas duas formas';
+ if(gaming){if(!deck.length) newDeck();else drawCards();return;}
+ const item=byId('item');
+ item.replaceChildren(...groups[app.kind].map((value,index)=>new Option(app.kind==='letras'?value.toUpperCase()+' / '+value:value,index)));
+ item.value=app.indices[app.kind];
+ byId('caseLabel').hidden=app.kind!=='letras';byId('letterCase').value=app.letterCase;
+ byId('title').textContent={ver:'Aprender',tracar:'Traçar',papel:'No papel'}[app.mode];
+ byId('model').setAttribute('aria-label','Modelo cursivo de '+word());
+ byId('ink').hidden=app.mode!=='tracar';
+ byId('previous').disabled=app.indices[app.kind]===0;
+ byId('next').disabled=app.indices[app.kind]===groups[app.kind].length-1;
+ byId('action').textContent=app.mode==='tracar'?'Apagar':'Ver o traço';
+ const destinations=['ver','tracar','papel'].filter(mode=>mode!==app.mode);
+ document.querySelectorAll('[data-jump]').forEach((button,index)=>{
+  button.dataset.jump=destinations[index];button.textContent={ver:'Aprender',tracar:'Traçar',papel:'No papel'}[button.dataset.jump];
+ });
+ const prompts = {
+  ver: app.kind==='letras' && app.letterCase==='lower' && tips[selection()] ? 'Nathan, veja o movimento. '+tips[selection()] : 'Nathan, toque em “Ver o traço” e acompanhe o movimento da esquerda para a direita.',
+  tracar:'Nathan, comece no ponto verde. Siga o pontilhado com o dedo. Levante o dedo quando precisar mudar de traço.',
+  papel: app.kind==='palavras' ? 'Nathan, escreva a palavra duas vezes olhando. Depois cubra o modelo e escreva mais uma vez de memória.' : 'Nathan, copie o modelo três vezes no papel. Na última, tente manter a base alinhada. Depois compare com a tela.'
+ };
+ if(app.kind==='silabas' && app.mode!=='tracar') prompts[app.mode]='Nathan, repare como a saída de uma letra vira a entrada da próxima. '+(app.mode==='papel'?'Copie a junção três vezes no papel.':'Toque em “Ver o traço” e acompanhe.');
+ byId('task').textContent=prompts[app.mode];
+ const done=app.marks.includes(key());
+ byId('complete').textContent=done?'Treino feito':'Fiz o treino';byId('complete').disabled=done;byId('complete').classList.toggle('done',done);
+ byId('status').textContent='';
+ repaint();
+}
+function changeMode(mode){app.mode=mode;render();}
+function clearInk(){app.lines=[];active=null;}
+function changeIndex(index){app.indices[app.kind]=index;clearInk();save();render();}
+document.querySelectorAll('[data-mode]').forEach(button=>button.onclick=()=>changeMode(button.dataset.mode));
+document.querySelectorAll('[data-jump]').forEach(button=>button.onclick=()=>changeMode(button.dataset.jump));
+document.querySelectorAll('[data-kind]').forEach(button=>button.onclick=()=>{app.kind=button.dataset.kind;clearInk();render();});
+byId('item').onchange=event=>changeIndex(Number(event.target.value));
+byId('letterCase').onchange=event=>{app.letterCase=event.target.value;clearInk();render();};
+byId('previous').onclick=()=>changeIndex(app.indices[app.kind]-1);
+byId('next').onclick=()=>changeIndex(app.indices[app.kind]+1);
+byId('complete').onclick=()=>{
+ if(!app.marks.includes(key())) app.marks.push(key());
+ save();render();
+ byId('status').textContent='Boa, Nathan! Treino registrado neste aparelho.';
+};
+byId('action').onclick=()=>{
+ if(app.mode==='tracar'){clearInk();drawInk();return;}
+ cancelAnimationFrame(app.animation);
+ const canvas=byId('model'),value=word(),length=drawModel(canvas,value,{visible:0});
+ const start=performance.now(),duration=Math.min(6500,Math.max(950,length*9));
+ function frame(now){
+  const fraction=Math.min(1,(now-start)/duration);
+  drawModel(canvas,value,{visible:fraction===1?Infinity:fraction*length});
+  if(fraction<1) app.animation=requestAnimationFrame(frame);
+ }
+ app.animation=requestAnimationFrame(frame);
+};
+const ink=byId('ink');
+let active=null;
+function drawInk(){
+ const {ctx,w,h}=surface(ink);
+ ctx.strokeStyle='#146c54';ctx.fillStyle='#146c54';ctx.lineWidth=3.6;ctx.lineCap='round';ctx.lineJoin='round';
+ for(const line of app.lines){
+  const first=line[0];
+  ctx.beginPath();ctx.arc(first.x*w,first.y*h,1.8,0,Math.PI*2);ctx.fill();
+  ctx.beginPath();ctx.moveTo(first.x*w,first.y*h);
+  for(const point of line.slice(1)) ctx.lineTo(point.x*w,point.y*h);
+  ctx.stroke();
+ }
+}
+function point(event,box){return {x:(event.clientX-box.left)/box.width,y:(event.clientY-box.top)/box.height};}
+ink.onpointerdown=event=>{
+ if(active || event.button!==0) return;
+ ink.setPointerCapture(event.pointerId);
+ const line=[point(event,ink.getBoundingClientRect())];
+ active={id:event.pointerId,line};app.lines.push(line);drawInk();
+};
+ink.onpointermove=event=>{
+ if(event.pointerId!==active?.id)return;
+ const box=ink.getBoundingClientRect();
+ const samples=event.getCoalescedEvents?.();
+ for(const sample of samples?.length?samples:[event])active.line.push(point(sample,box));
+ drawInk();
+};
+ink.onpointerup=ink.onpointercancel=ink.onlostpointercapture=event=>{if(event.pointerId===active?.id)active=null;};
+let deck=[],opened=[],turns=0,timer=null;
+function shuffle(list){
+ for(let i=list.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[list[i],list[j]]=[list[j],list[i]];}
+ return list;
+}
+function newDeck(){
+ clearTimeout(timer);timer=null;opened=[];turns=0;
+ const picked=shuffle(letters.slice()).slice(0,6);
+ deck=shuffle(picked.flatMap(letter=>[{letter,cursive:false,matched:false},{letter,cursive:true,matched:false}]));
+ byId('cards').replaceChildren(...deck.map((card,index)=>{
+  const button=document.createElement('button');
+  button.onclick=()=>turnCard(index);
+  return button;
+ }));
+ drawCards();
+}
+function drawCards(){
+ if(app.mode!=='jogo')return;
+ const cards=byId('cards').children;
+ deck.forEach((card,index)=>{
+  const button=cards[index],visible=card.matched||opened.includes(index);
+  button.disabled=card.matched;
+  button.className=card.matched?'match':visible?'open':'';
+  button.setAttribute('aria-label',visible?(card.cursive?'Cursiva ':'Letra de forma ')+card.letter+(card.matched?', par encontrado':''):'Virar carta '+(index+1));
+  if(visible&&card.cursive){
+   let canvas=button.querySelector('canvas');
+   if(!canvas){canvas=document.createElement('canvas');canvas.setAttribute('aria-hidden','true');button.replaceChildren(canvas);}
+   drawModel(canvas,card.letter,{guides:false});
+  }else{
+   button.textContent=visible?card.letter:'?';
+  }
+ });
+ const pairs=deck.filter(card=>card.matched).length/2;
+ byId('gameStatus').textContent=pairs===6?'Boa, Nathan! Você encontrou todos os pares em '+turns+' jogadas.':pairs+' de 6 pares · '+turns+' jogadas';
+}
+function turnCard(index){
+ if(timer!==null || opened.includes(index) || deck[index].matched)return;
+ opened.push(index);
+ if(opened.length===2){
+  turns++;
+  const [a,b]=opened.map(position=>deck[position]);
+  if(a.letter===b.letter){a.matched=b.matched=true;opened=[];}
+  else timer=setTimeout(()=>{opened=[];timer=null;drawCards();},950);
+ }
+ drawCards();
+}
+byId('reset').onclick=newDeck;
+let viewWidth=window.innerWidth,viewHeight=window.innerHeight;
+window.addEventListener('resize',()=>{
+ if(viewWidth===window.innerWidth&&viewHeight===window.innerHeight)return;
+ viewWidth=window.innerWidth;viewHeight=window.innerHeight;
+ clearInk();repaint();
+});
+render();
+</script>
+</body>
+</html>
