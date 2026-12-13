@@ -1,3 +1,4 @@
+import { pendingLeave } from "../utils/fujiLeave.js";
 import { useState, useEffect } from "react";
 import { appendMissingEntries, dbGet, dbSet } from "../db/db.js";
 
@@ -8,7 +9,15 @@ export function useEntries() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    dbGet(KEY, []).then(v => { setEntriesState(v); setLoading(false); });
+    async function initialize() {
+      if (!(await dbGet("fujiClosed20261211", false))) {
+        const {next} = await appendMissingEntries(pendingLeave);
+        await dbSet("fujiClosed20261211", true);
+        return next;
+      }
+      return dbGet(KEY, []);
+    }
+    initialize().catch(()=>dbGet(KEY, [])).then(setEntriesState).finally(()=>setLoading(false));
   }, []);
 
   function setEntries(next) {
