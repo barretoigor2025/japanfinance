@@ -37,7 +37,7 @@ export default function App() {
   const [theme, setTheme] = useState(() => localStorage.getItem("jst3_theme") || "dark");
   const [showBackup, setShowBackup] = useState(false);
 
-  const { entries, addEntry, deleteEntry, setEntries, loading: le } = useEntries();
+  const { entries, appendMissing, addEntry, deleteEntry, setEntries, loading: le } = useEntries();
   const { settings, setSettings, loading: ls } = useSettings();
   const { gastos, setGastos, loading: lg } = useGastos();
   const { carro, setCarro, loading: lc } = useCarro();
@@ -109,7 +109,7 @@ export default function App() {
 
       <main className="flex-1 overflow-y-auto px-4 pt-4 max-w-lg mx-auto w-full">
         {tab === "dashboard" && <Dashboard entries={entries} settings={settings} onAddEntry={addEntry} />}
-        {tab === "entries" && <Entries entries={entries} settings={settings} onAddEntry={addEntry} onDeleteEntry={deleteEntry} />}
+        {tab === "entries" && <Entries appendMissing={appendMissing} entries={entries} settings={settings} onAddEntry={addEntry} onDeleteEntry={deleteEntry} />}
         {tab === "finance" && <SuperFinance entries={entries} settings={settings} gastos={gastos} extras={extras} />}
         {tab === "cartao" && <Cartao extras={extras} setExtras={setExtras} />}
         {tab === "gastos" && <Gastos gastos={gastos} setGastos={setGastos} carro={carro} setCarro={setCarro} />}

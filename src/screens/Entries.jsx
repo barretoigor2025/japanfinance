@@ -1,3 +1,4 @@
+import { pendingLeave } from "../utils/fujiLeave.js";
 import { useState } from "react";
 import { Card, MonthPicker, Badge, ConfirmBar } from "../components/ui.jsx";
 import { calcDay } from "../utils/calc.js";
@@ -6,13 +7,29 @@ import { buildHoursReportText } from "../utils/hoursReport.js";
 import { EntryForm } from "../components/EntryForm.jsx";
 import { CalcDetailModal } from "../components/CalcDetailModal.jsx";
 
-export function Entries({ entries, settings, onAddEntry, onDeleteEntry }) {
+export function Entries({ appendMissing, entries, settings, onAddEntry, onDeleteEntry }) {
   const [month, setMonth] = useState(currentMonth);
   const [showForm, setShowForm] = useState(false);
   const [editEntry, setEditEntry] = useState(null);
   const [detailEntry, setDetailEntry] = useState(null);
   const [deleteId, setDeleteId] = useState(null);
   const [toast, setToast] = useState("");
+
+  const [saving, setSaving] = useState(false);
+  const [receipt, setReceipt] = useState("");
+  const pending = pendingLeave(entries);
+
+  async function saveLeave() {
+    setSaving(true);
+    try {
+      const count = await appendMissing(pendingLeave);
+      setReceipt(`Fujishouji · ${count} novos 有給 · ${YEN(count * 15200)}. Datas já ocupadas foram preservadas.`);
+    } catch {
+      setReceipt("Não foi possível gravar os dias. Tente de novo.");
+    } finally {
+      setSaving(false);
+    }
+  }
 
   function copyHoursReport() {
     const text = buildHoursReportText(entries, settings, month, { dailyOnly: true });
@@ -62,6 +79,24 @@ export function Entries({ entries, settings, onAddEntry, onDeleteEntry }) {
           📋
         </button>
       </div>
+
+      {["2026-11", "2026-12"].includes(month) && (pending.length > 0 || receipt) && (
+        <Card>
+          <div className="space-y-2 text-sm">
+            {receipt && <p role="status">{receipt}</p>}
+            {pending.length > 0 && <>
+              <strong>Fujishouji · 有給 de 30/11 a 11/12</strong>
+              <p className="text-xs">¥15.200 por dia útil · Datas ocupadas serão mantidas.</p>
+              <p className="text-xs">{pending.map(e => e.date.slice(5).split("-").reverse().join("/")).join(" · ")}</p>
+              <button disabled={saving} onClick={saveLeave}
+                className="w-full rounded-xl py-2 font-semibold"
+                style={{ background: "var(--text)", color: "var(--bg)" }}>
+                {saving ? "Salvando…" : `Registrar ${pending.length} 有給 · ${YEN(pending.length * 15200)}`}
+              </button>
+            </>}
+          </div>
+        </Card>
+      )}
 
       {monthEntries.length === 0 ? (
         <Card>

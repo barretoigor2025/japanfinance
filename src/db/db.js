@@ -36,3 +36,14 @@ export async function dbSet(key, value) {
     console.error(`dbSet failed for key "${key}":`, err);
   }
 }
+
+export async function appendMissingEntries(getMissing) {
+  const db = await getDB();
+  const tx = db.transaction("kv", "readwrite");
+  const entries = (await tx.store.get("entries")) ?? [];
+  const added = getMissing(entries);
+  const next = [...entries, ...added];
+  if (added.length) await tx.store.put(next, "entries");
+  await tx.done;
+  return { next, count: added.length };
+}

@@ -92,7 +92,7 @@ export function calcDay(entry, settings, monthlyOvertimeSoFar = 0, overrideSplit
   const rate = entry.company === "Pinto" ? 1900 : settings.hourlyRate || 0;
 
   if (entry.dayType === "yukyu") {
-    const pay = 8 * rate;
+    const pay = entry.yukyuPay ?? 8 * rate;
     return {
       totalMin: 480, totalHours: 8,
       normalMin: 480, normalHours: 8,

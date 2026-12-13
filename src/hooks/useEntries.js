@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { dbGet, dbSet } from "../db/db.js";
+import { appendMissingEntries, dbGet, dbSet } from "../db/db.js";
 
 const KEY = "entries";
 
@@ -25,5 +25,11 @@ export function useEntries() {
     setEntries(prev => prev.filter(e => e.id !== id));
   }
 
-  return { entries, setEntries, addEntry, deleteEntry, loading };
+  async function appendMissing(getMissing) {
+    const { next, count } = await appendMissingEntries(getMissing);
+    setEntriesState(next);
+    return count;
+  }
+
+  return { entries, appendMissing, setEntries, addEntry, deleteEntry, loading };
 }
