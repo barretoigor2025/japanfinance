@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Card, MonthPicker } from "../components/ui.jsx";
 import { calcDay, workedDates, monthlyBenefits, companyTotals, calcMonthEntries, estimateDeductions } from "../utils/calc.js";
-import { getYukyuEntitlement } from "../utils/yukyu.js";
+import { companyLeave } from "../utils/yukyu.js";
 import { YEN, formatMinutes, fmtDate, currentMonth } from "../utils/fmt.js";
 import { EntryForm } from "../components/EntryForm.jsx";
 import { YukyuModal } from "../components/YukyuModal.jsx";
@@ -35,9 +35,6 @@ export function Dashboard({ entries, settings, onAddEntry }) {
   const grossPerWorkday = workedDays ? Math.round(grossSalary / workedDays) : 0;
   const netPerWorkday = workedDays ? Math.round(salaryNetPay / workedDays) : 0;
 
-  const entitlement = getYukyuEntitlement(settings.hireDate);
-  const yukyuUsed = entries.filter(e => e.dayType === "yukyu").length;
-  const yukyuBalance = Math.max(0, (entitlement?.daysTotal || 0) - yukyuUsed);
   const lastEntry = [...entries].sort((a, b) => b.date.localeCompare(a.date) || (b.start || "").localeCompare(a.start || ""))[0];
 
   return (
@@ -167,32 +164,16 @@ export function Dashboard({ entries, settings, onAddEntry }) {
         </Card>
       )}
 
-      {/* Yukyu */}
-      {entitlement?.eligible && (
-        <button onClick={() => setShowYukyu(true)} className="w-full text-left" style={{ borderRadius: 12 }}>
-          <Card>
-            <div className="flex items-center justify-between">
-              <div>
-                <div className="text-xs uppercase tracking-widest mb-0.5" style={{ color: "var(--text-muted)" }}>有給休暇</div>
-                <div className="flex items-baseline gap-2">
-                  <span className="text-lg font-bold font-mono" style={{ color: "var(--positive)" }}>{yukyuBalance}</span>
-                  <span className="text-xs" style={{ color: "var(--text-muted)" }}>dias · {yukyuUsed} usados</span>
-                </div>
-              </div>
-              <div className="text-right">
-                <div className="text-xs font-mono font-semibold" style={{ color: "var(--positive)" }}>{YEN(8 * (settings.hourlyRate || 0))}/dia</div>
-                <div style={{ color: "var(--text-muted)" }}>›</div>
-              </div>
-            </div>
-            {entitlement.expiringAlerts?.length > 0 && (
-              <div className="mt-2 text-xs" style={{ color: "var(--negative)" }}>
-                ⚠️ {entitlement.expiringAlerts[0].days} dias vencem em {entitlement.expiringAlerts[0].daysLeft} dias
-              </div>
-            )}
-          </Card>
-        </button>
-      )}
-
+      <Card>
+        <div className="text-xs mb-2">有給休暇 · Saldos estimados</div>
+        {["Pinto","WE"].map(company=>{
+          const {balance,history,entitlement}=companyLeave(entries,company);
+          return <button key={company} className="flex w-full justify-between py-2 text-sm" onClick={()=>setShowYukyu(company)}>
+            <strong>{company}</strong><span>{balance} dias · {history.length} usados</span>
+            <span className="text-xs">Próx. {entitlement.nextGrantDate.split("-").reverse().join("/")} ›</span>
+          </button>;
+        })}
+      </Card>
       {/* Last entry */}
       {lastEntry && (
         <Card>
@@ -266,7 +247,7 @@ export function Dashboard({ entries, settings, onAddEntry }) {
       )}
       {showYukyu && (
         <YukyuModal
-          entries={entries}
+          company={showYukyu} entries={entries}
           settings={settings}
           onAddEntry={e => { onAddEntry(e); }}
           onClose={() => setShowYukyu(false)}
