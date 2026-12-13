@@ -1,7 +1,7 @@
 import { useState, useMemo } from "react";
 import { Card, Input, Toggle, SectionLabel } from "../components/ui.jsx";
 import { monthlyBenefits, calcMonthEntries, estimateDeductions } from "../utils/calc.js";
-import { getYukyuEntitlement } from "../utils/yukyu.js";
+
 import { YEN, fmtDate, currentMonth } from "../utils/fmt.js";
 import { TeateSection } from "../components/TeateSection.jsx";
 
@@ -14,7 +14,7 @@ export function Settings({ settings, setSettings, entries, auditHistory, setAudi
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
-  const entitlement = getYukyuEntitlement(form.hireDate);
+
 
   // Audit calc for selected month
   const { appBruto, appLiquido } = useMemo(() => {
@@ -53,8 +53,8 @@ export function Settings({ settings, setSettings, entries, auditHistory, setAudi
     return v >= 95 ? "var(--positive)" : v >= 85 ? "var(--warning)" : "var(--negative)";
   }
 
-  const serviceYears = entitlement?.yearsService ?? 0;
-  const serviceMonths = entitlement?.monthsRemainder ?? 0;
+
+
 
   return (
     <div className="space-y-4 pb-24">
@@ -89,81 +89,7 @@ export function Settings({ settings, setSettings, entries, auditHistory, setAudi
           <Input label="Prefeitura" value={form.prefecture} onChange={e => set("prefecture", e.target.value)} placeholder="ex: Aichi" />
         </div>
       </Card>
-      <details className="rounded-xl p-3" style={{background:"var(--bg-elevated)"}}>
-        <summary className="cursor-pointer text-sm font-semibold">Histórico · Fujishouji</summary>
-        <p className="my-2 text-xs">Os adicionais fixos só entram nos meses até novembro de 2026. Os 有給 de dezembro continuam pagos separadamente.</p>
-            <div className="flex flex-col gap-1">
-              <label className="text-xs font-medium uppercase tracking-wide" style={{ color: "var(--text-muted)" }}>Valor/hora (¥)</label>
-              <div className="relative">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm" style={{ color: "var(--text-muted)" }}>¥</span>
-                <input
-                  type="number" min="0"
-                  value={form.hourlyRate}
-                  onChange={e => set("hourlyRate", parseInt(e.target.value) || 0)}
-                  className="w-full rounded-lg pl-7 pr-3 py-2 text-sm focus:outline-none"
-                  style={{ background: "var(--bg-elevated)", border: "1px solid var(--border-mid)", color: "var(--text)" }}
-                />
-              </div>
-            </div>
-          <Input label="Data de contratação" type="date" value={form.hireDate} onChange={e => set("hireDate", e.target.value)} />
-
-      {/* Service time + Yukyu */}
-      {form.hireDate && (
-        <Card>
-          <SectionLabel>Tempo de Serviço & 有給</SectionLabel>
-          {entitlement && !entitlement.eligible ? (
-            <div className="space-y-2">
-              <div className="text-sm" style={{ color: "var(--text-sub)" }}>
-                Ainda não elegível para 有給. Faltam <span className="font-bold" style={{ color: "var(--warning)" }}>{entitlement.monthsToFirst} meses</span>.
-              </div>
-              <div className="h-1.5 rounded-full overflow-hidden" style={{ background: "var(--bg-elevated)" }}>
-                <div className="h-1.5 rounded-full" style={{ width: `${((6 - entitlement.monthsToFirst) / 6) * 100}%`, background: "var(--warning)" }} />
-              </div>
-            </div>
-          ) : entitlement ? (
-            <div className="space-y-3">
-              <div className="text-sm" style={{ color: "var(--text-sub)" }}>
-                {serviceYears > 0 ? `${serviceYears} ano${serviceYears > 1 ? "s" : ""}` : ""}{serviceMonths > 0 ? ` e ${serviceMonths} meses` : ""} de empresa
-              </div>
-              {entitlement.availableGrants.map((g, i) => {
-                const daysLeft = Math.ceil((new Date(g.expiry + "T12:00:00") - new Date()) / 86400000);
-                const c = daysLeft <= 90 ? "var(--negative)" : daysLeft <= 180 ? "var(--warning)" : "var(--positive)";
-                return (
-                  <div key={i} className="rounded-lg p-2.5" style={{ background: "var(--bg-elevated)", border: `1px solid ${c}33` }}>
-                    <div className="flex justify-between items-center">
-                      <span className="text-sm font-semibold" style={{ color: "var(--text)" }}>{g.days} dias</span>
-                      <span className="text-xs" style={{ color: c }}>
-                        {daysLeft <= 90 ? `⚠️ Vence em ${daysLeft} dias` : `${Math.floor(daysLeft / 30)} meses restantes`}
-                      </span>
-                    </div>
-                    <div className="text-xs mt-1" style={{ color: "var(--text-muted)" }}>Vence: {fmtDate(g.expiry, { day: "2-digit", month: "long", year: "numeric" })}</div>
-                    <div className="h-1 mt-1.5 rounded-full overflow-hidden" style={{ background: "var(--bg-card)" }}>
-                      <div className="h-1 rounded-full" style={{ width: `${Math.max(5, Math.min(100, (daysLeft / 730) * 100))}%`, background: c }} />
-                    </div>
-                  </div>
-                );
-              })}
-              <div className="rounded-lg p-2.5" style={{ background: "var(--bg-elevated)" }}>
-                <div className="flex justify-between">
-                  <span className="text-sm" style={{ color: "var(--text-sub)" }}>Saldo disponível</span>
-                  <span className="text-sm font-bold font-mono" style={{ color: "var(--positive)" }}>{entitlement.daysTotal} dias</span>
-                </div>
-                <div className="flex justify-between mt-1">
-                  <span className="text-sm" style={{ color: "var(--text-sub)" }}>Próxima concessão ({entitlement.nextGrantDays} dias)</span>
-                  <span className="text-xs font-mono" style={{ color: "var(--warning)" }}>{entitlement.daysToNext} dias</span>
-                </div>
-              </div>
-            </div>
-          ) : null}
-        </Card>
-      )}
-
-      {/* Teate */}
-      <Card>
-        <SectionLabel>手当 — Benefícios Fixos</SectionLabel>
-        <TeateSection teate={form.teate || []} onChange={v => set("teate", v)} />
-      </Card>
-      </details>
+      <Card><SectionLabel>有給 · Pinto e WE</SectionLabel><p className="text-sm">Admissão em 14/12/2026 nas duas empresas. Saldos separados na tela inicial.</p></Card>
 
       {/* Deductions */}
       <Card>
