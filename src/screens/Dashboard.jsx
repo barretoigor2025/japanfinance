@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Card, MonthPicker } from "../components/ui.jsx";
-import { calcDay, workedDates, monthlyBenefits, companyTotals, calcMonthEntries, estimateDeductions } from "../utils/calc.js";
+import { dailyEarnings, workedDates, monthlyBenefits, companyTotals, calcMonthEntries, estimateDeductions } from "../utils/calc.js";
 import { companyLeave } from "../utils/yukyu.js";
 import { YEN, formatMinutes, fmtDate, currentMonth } from "../utils/fmt.js";
 import { EntryForm } from "../components/EntryForm.jsx";
@@ -35,7 +35,10 @@ export function Dashboard({ entries, settings, onAddEntry }) {
   const grossPerWorkday = workedDays ? Math.round(grossSalary / workedDays) : 0;
   const netPerWorkday = workedDays ? Math.round(salaryNetPay / workedDays) : 0;
 
-  const lastEntry = [...entries].sort((a, b) => b.date.localeCompare(a.date) || (b.start || "").localeCompare(a.start || ""))[0];
+  const lastMonth = entries.reduce((m,e)=>e.date.slice(0,7)>m ? e.date.slice(0,7) : m,"");
+  const latest = !lastMonth ? null : lastMonth === month ? dailyEarnings(monthEntries,calcs)[0]
+    : dailyEarnings(entries.filter(e=>e.date.startsWith(lastMonth)).sort((a,b)=>a.date.localeCompare(b.date)),
+        calcMonthEntries(entries,settings,lastMonth))[0];
 
   return (
     <div className="space-y-2 pb-20">
@@ -175,29 +178,29 @@ export function Dashboard({ entries, settings, onAddEntry }) {
         })}
       </Card>
       {/* Last entry */}
-      {lastEntry && (
+      {latest && (
         <Card>
-          <div className="text-xs uppercase tracking-widest mb-2" style={{ color: "var(--text-muted)" }}>Último Lançamento</div>
-          <div className="flex items-center justify-between">
-            <div>
-              <div className="text-sm font-medium" style={{ color: "var(--text)" }}>
-                {fmtDate(lastEntry.date, { weekday: "short", day: "2-digit", month: "short" })}
+          <div className="flex justify-between items-center text-xs mb-2">
+            <span style={{color:"var(--text-muted)"}}>Último dia com lançamentos</span>
+            <strong>{fmtDate(latest.date, {day:"2-digit",month:"2-digit",year:"numeric"})}</strong>
+          </div>
+          <div className="grid gap-2" style={{gridTemplateColumns:"repeat(auto-fit,minmax(120px,1fr))"}}>
+            {companyTotals(latest.items.map(x=>x.entry),latest.items.map(x=>x.calc))
+              .sort((a,b)=>a.name.localeCompare(b.name)).map(row=>(
+              <div className="rounded-xl p-3" key={row.name} style={{background:"var(--bg-elevated)"}}>
+                <div className="font-semibold text-sm">{row.name}</div>
+                <div className="font-bold text-lg">{YEN(row.pay)}</div>
+                {latest.items.filter(({entry})=>(entry.company || "Anterior")===row.name).map(({entry,calc})=>
+                  <div key={entry.id} className="text-xs" style={{color:"var(--text-sub)"}}>
+                    {entry.dayType==="yukyu" ? "有給" : entry.start+"–"+entry.end+" · "+formatMinutes(calc.totalMin)}
+                  </div>)}
+                {row.transport>0 && <div className="text-xs mt-1">Inclui {YEN(row.transport)} de transporte</div>}
               </div>
-              {lastEntry.dayType !== "yukyu" && (
-                <div className="text-xs mt-0.5" style={{ color: "var(--text-muted)" }}>{lastEntry.company} {lastEntry.start} → {lastEntry.end}</div>
-              )}
-            </div>
-            <div className="text-right">
-              {(() => {
-                const c = calcDay(lastEntry, settings);
-                return (
-                  <>
-                    <div className="text-sm font-mono font-bold" style={{ color: "var(--positive)" }}>{YEN(c.grossPay)}</div>
-                    <div className="text-xs" style={{ color: "var(--text-muted)" }}>{formatMinutes(c.totalMin)}</div>
-                  </>
-                );
-              })()}
-            </div>
+            ))}
+          </div>
+          <div className="flex justify-between items-center mt-3 font-bold">
+            <span className="text-sm">Total bruto do dia</span>
+            <span className="text-xl" style={{color:"var(--positive)"}}>{YEN(latest.total)}</span>
           </div>
         </Card>
       )}
