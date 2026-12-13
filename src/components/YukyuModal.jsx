@@ -1,20 +1,20 @@
 import { useState } from "react";
 import { BottomSheet } from "./ui.jsx";
-import { getYukyuEntitlement } from "../utils/yukyu.js";
+import { companyLeave } from "../utils/yukyu.js";
 import { YEN, fmtDate } from "../utils/fmt.js";
 import { EntryForm } from "./EntryForm.jsx";
 
-export function YukyuModal({ entries, settings, onAddEntry, onClose }) {
+export function YukyuModal({ company = "Pinto", entries, settings, onAddEntry, onClose }) {
   const [showForm, setShowForm] = useState(false);
-  const yukyuEntries = entries.filter(e => e.dayType === "yukyu").sort((a, b) => b.date.localeCompare(a.date));
-  const entitlement = getYukyuEntitlement(settings.hireDate);
+  const {history:yukyuEntries, entitlement, balance:remainingDays} = companyLeave(entries,company);
+
   const usedDays = yukyuEntries.length;
   const availableDays = entitlement?.daysTotal || 0;
-  const remainingDays = Math.max(0, availableDays - usedDays);
+
 
   return (
     <>
-      <BottomSheet onClose={onClose} title="🌿 有給休暇">
+      <BottomSheet onClose={onClose} title={"有給休暇 · "+company}>
         <div className="p-4 space-y-4">
           {/* Stats */}
           <div className="grid grid-cols-3 gap-2">
@@ -75,9 +75,7 @@ export function YukyuModal({ entries, settings, onAddEntry, onClose }) {
             </div>
           )}
 
-          {!settings.hireDate && (
-            <p className="text-xs text-center" style={{ color: "var(--text-muted)" }}>Configure a data de contratação em Config para ver seu saldo.</p>
-          )}
+          {!entitlement.eligible && <p>Primeira previsão em 14/06/2027</p>}
 
           {/* History */}
           {yukyuEntries.length > 0 && (
@@ -91,7 +89,7 @@ export function YukyuModal({ entries, settings, onAddEntry, onClose }) {
                     </div>
                     {e.note && <div className="text-xs italic" style={{ color: "var(--text-muted)" }}>{e.note}</div>}
                   </div>
-                  <div className="text-sm font-mono font-semibold" style={{ color: "var(--positive)" }}>{YEN(8 * settings.hourlyRate)}</div>
+                  <div className="text-sm font-mono font-semibold" style={{ color: "var(--positive)" }}>{YEN(e.yukyuPay ?? (company === "WE" ? 15350 : 15200))}</div>
                 </div>
               ))}
             </div>
@@ -100,7 +98,7 @@ export function YukyuModal({ entries, settings, onAddEntry, onClose }) {
         <div className="px-4 pb-4">
           <button
             onClick={() => setShowForm(true)}
-            disabled={!!settings.hireDate && remainingDays <= 0}
+            disabled={remainingDays <= 0}
             className="w-full py-2.5 rounded-xl font-bold text-sm disabled:opacity-40"
             style={{ background: "var(--positive)", color: "#fff" }}
           >🌿 Lançar 有給休暇</button>
@@ -108,7 +106,7 @@ export function YukyuModal({ entries, settings, onAddEntry, onClose }) {
       </BottomSheet>
       {showForm && (
         <EntryForm
-          initial={{ date: new Date().toISOString().slice(0, 10), start: "09:00", end: "18:00", breakMinutes: 0, dayType: "yukyu", note: "" }}
+          initial={{ company, date: new Date().toLocaleDateString("sv-SE",{timeZone:"Asia/Tokyo"}), start: "09:00", end: "18:00", breakMinutes: 0, dayType: "yukyu", note: "" }}
           settings={settings}
           onSave={e => { onAddEntry(e); setShowForm(false); onClose(); }}
           onClose={() => setShowForm(false)}
