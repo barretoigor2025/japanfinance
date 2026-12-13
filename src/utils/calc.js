@@ -400,3 +400,15 @@ export const defaultGastos = {
   monthItems: {},
   monthHidden: {},
 };
+
+
+export function dailyEarnings(entries, calcs) {
+  const days = new Map();
+  entries.forEach((entry, i) => {
+    const day = days.get(entry.date) || {date:entry.date, items:[], total:0};
+    day.items.push({entry, calc:calcs[i]});
+    day.total += calcs[i].grossPay;
+    days.set(entry.date,day);
+  });
+  return [...days.values()].sort((a,b)=>b.date.localeCompare(a.date));
+}
