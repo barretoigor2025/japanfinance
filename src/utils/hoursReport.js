@@ -1,4 +1,4 @@
-import { calcDay, calcMonthEntries, getRules, estimateDeductions } from "./calc.js";
+import { calcDay, workedDates, monthlyBenefits, companyTotals, calcMonthEntries, getRules, estimateDeductions } from "./calc.js";
 import { YEN, fmtDate } from "./fmt.js";
 
 // Monta o texto do relatório de horas (estilo WhatsApp) para um mês
@@ -24,11 +24,11 @@ export function buildHoursReportText(entries, settings, month, { dailyOnly = fal
   const holidayPaySum = calcs.reduce((a, c) => a + (c.holidayPay || 0), 0);
   const satSunPaySum = calcs.reduce((a, c) => a + (c.satSunPay || 0), 0);
   const grossSalary = calcs.reduce((a, c) => a + c.grossPay, 0);
-  const totalTeate = (settings.teate || []).filter(t => t.active).reduce((a, t) => a + (t.amount || 0), 0);
+  const totalTeate = monthlyBenefits(monthEntries, settings).reduce((a, t) => a + (t.amount || 0), 0);
   const grossWithTeate = grossSalary + totalTeate;
   const { netPay, totalDeductions } = estimateDeductions(grossWithTeate, settings);
   const yukyuDays = monthEntries.filter(e => e.dayType === "yukyu").length;
-  const workedDays = monthEntries.filter(e => e.dayType !== "yukyu").length;
+  const workedDays = workedDates(monthEntries);
 
   const label = new Date(month + "-01T12:00:00").toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
   const cap = label.charAt(0).toUpperCase() + label.slice(1);
@@ -49,17 +49,19 @@ export function buildHoursReportText(entries, settings, month, { dailyOnly = fal
   lines.push(`  Normais: ${normalHours.toFixed(1)}h`);
   lines.push(`  Extras (até ${otThreshold}h/mês, +${otRatePct}%): ${otNormalHours.toFixed(1)}h`);
   if (otHighHours > 0) lines.push(`  Extras (acima ${otThreshold}h/mês, +${otHighRatePct}%): ${otHighHours.toFixed(1)}h`);
-  if (nightHours > 0) lines.push(`  Noturno (${nightStart}h–${nightEnd}h, +${nightRatePct}%): ${nightHours.toFixed(1)}h`);
+  if (nightHours > 0) lines.push(`  Noturno (${nightStart}h–${nightEnd}h${monthEntries.some(e => e.company === "WE") ? ", WE incluída na diária" : ", +" + nightRatePct + "%"}): ${nightHours.toFixed(1)}h`);
   lines.push(`  *Total: ${totalHours.toFixed(1)}h*`);
   lines.push("");
 
   lines.push("*Pagamento (calculado pelo app)*");
+  for (const row of companyTotals(monthEntries, calcs))
+    lines.push(`  ${row.name}: ${YEN(row.pay)}${row.transport ? " (inclui transporte " + YEN(row.transport) + ")" : ""}`);
   lines.push(`  Normal: ${YEN(normalPaySum)}`);
   lines.push(`  Hora extra: ${YEN(overtimePaySum)}`);
   if (nightPaySum > 0) lines.push(`  Noturno: ${YEN(nightPaySum)}`);
   if (holidayPaySum > 0) lines.push(`  Feriado: ${YEN(holidayPaySum)}`);
   if (satSunPaySum > 0) lines.push(`  Sáb/Dom: ${YEN(satSunPaySum)}`);
-  lines.push(`  Salário (horas): ${YEN(grossSalary)}`);
+  lines.push(`  Total dos turnos: ${YEN(grossSalary)}`);
   if (totalTeate > 0) lines.push(`  手当 (benefícios): +${YEN(totalTeate)}`);
   lines.push(`  Bruto total: ${YEN(grossWithTeate)}`);
   lines.push(`  Descontos (est.): -${YEN(totalDeductions)}`);
@@ -76,7 +78,7 @@ export function buildHoursReportText(entries, settings, month, { dailyOnly = fal
   const lastDay = isCurrentMonth ? today.getDate() : daysInMonth;
 
   const entryByDate = {};
-  monthEntries.forEach((e, i) => { entryByDate[e.date] = { e, c: calcs[i] }; });
+  monthEntries.forEach((e, i) => { (entryByDate[e.date] ??= []).push({ e, c: calcs[i] }); });
 
   lines.push("*Diário*");
   for (let d = 1; d <= lastDay; d++) {
@@ -88,7 +90,7 @@ export function buildHoursReportText(entries, settings, month, { dailyOnly = fal
       lines.push(`${dateLabel} (${dow}) não trabalhou`);
       continue;
     }
-    const { e, c } = found;
+    for (const { e, c } of found) {
     if (e.dayType === "yukyu") {
       lines.push(`${dateLabel} (${dow}) 有給休暇 (folga remunerada)`);
       continue;
@@ -97,7 +99,8 @@ export function buildHoursReportText(entries, settings, month, { dailyOnly = fal
     if (c.overtimeHours > 0) extras.push(`HE ${c.overtimeHours.toFixed(1)}h`);
     if (c.nightHours > 0) extras.push(`Not ${c.nightHours.toFixed(1)}h`);
     const flag = e.dayType === "holiday" ? " [feriado]" : e.dayType === "saturday" ? " [sábado]" : e.dayType === "sunday" ? " [domingo]" : "";
-    lines.push(`${dateLabel} (${dow}) trabalhou de ${e.start} às ${e.end} (${c.totalHours.toFixed(1)}h)${extras.length ? " — " + extras.join(", ") : ""}${flag}`);
+    lines.push(`${dateLabel} (${dow}) ${e.company || "Anterior"} · ${YEN(c.grossPay)} · trabalhou de ${e.start} às ${e.end} (${c.totalHours.toFixed(1)}h)${extras.length ? " — " + extras.join(", ") : ""}${flag}`);
+    }
   }
 
   return lines.join("\n");

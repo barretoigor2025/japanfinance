@@ -80,7 +80,7 @@ export function Entries({ entries, settings, onAddEntry, onDeleteEntry }) {
               <Card key={e.id}>
                 {/* Top row: date + amount */}
                 <div className="flex items-center justify-between mb-1">
-                  <span className="text-sm font-semibold" style={{ color: "var(--text)" }}>{fullDate}</span>
+                  <span className="text-sm font-semibold" style={{ color: "var(--text)" }}>{fullDate} · {e.company || "Anterior"}</span>
                   <span className="text-sm font-mono font-bold" style={{ color: "var(--positive)" }}>{YEN(c?.grossPay)}</span>
                 </div>
 

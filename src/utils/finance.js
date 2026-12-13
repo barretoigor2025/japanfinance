@@ -1,4 +1,4 @@
-import { calcMonthEntries, estimateDeductions } from "./calc.js";
+import { workedDates, monthlyBenefits, calcMonthEntries, estimateDeductions } from "./calc.js";
 
 export function monthLabel(ym) {
   if (!ym) return "";
@@ -22,13 +22,13 @@ export function sumSalaryMonth(entries = [], settings = {}, month) {
   const totalHours = calcs.reduce((s, c) => s + c.totalHours, 0);
   const overtimeHours = calcs.reduce((s, c) => s + c.overtimeHours, 0);
   const grossSalary = calcs.reduce((s, c) => s + c.grossPay, 0);
-  const taxableTeate = (settings.teate || []).filter(t => t.active).reduce((s, t) => s + (t.amount || 0), 0);
+  const taxableTeate = monthlyBenefits(monthEntries, settings).reduce((s, t) => s + (t.amount || 0), 0);
   const grossWithTeate = grossSalary + taxableTeate;
   const deduction = estimateDeductions(grossWithTeate, settings);
   return {
     entries: monthEntries,
     calcs,
-    workedDays: monthEntries.filter(e => e.dayType !== "yukyu").length,
+    workedDays: workedDates(monthEntries),
     yukyuDays: monthEntries.filter(e => e.dayType === "yukyu").length,
     totalHours,
     overtimeHours,

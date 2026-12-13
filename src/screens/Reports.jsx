@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Card, MonthPicker, SectionLabel, Badge } from "../components/ui.jsx";
-import { calcMonthEntries, estimateDeductions } from "../utils/calc.js";
+import { workedDates, monthlyBenefits, companyTotals, calcMonthEntries, estimateDeductions } from "../utils/calc.js";
 import { YEN, formatMinutes, fmtDate, currentMonth } from "../utils/fmt.js";
 import { buildHoursReportText } from "../utils/hoursReport.js";
 
@@ -24,11 +24,11 @@ function ReportsTab({ entries, settings }) {
   const nightHours = calcs.reduce((a, c) => a + c.nightHours, 0);
   const normalHours = calcs.reduce((a, c) => a + c.normalHours, 0);
   const grossSalary = calcs.reduce((a, c) => a + c.grossPay, 0);
-  const totalTeate = (settings.teate || []).filter(t => t.active).reduce((a, t) => a + (t.amount || 0), 0);
+  const totalTeate = monthlyBenefits(monthEntries, settings).reduce((a, t) => a + (t.amount || 0), 0);
   const grossWithTeate = grossSalary + totalTeate;
   const { netPay, totalDeductions, deductions } = estimateDeductions(grossWithTeate, settings);
   const yukyuDays = monthEntries.filter(e => e.dayType === "yukyu").length;
-  const workedDays = monthEntries.filter(e => e.dayType !== "yukyu").length;
+  const workedDays = workedDates(monthEntries);
 
   // ── WhatsApp hours report ──────────────────────────────────────────────────
   function copyHoursReport() {
@@ -37,10 +37,10 @@ function ReportsTab({ entries, settings }) {
   }
 
   function exportCSV() {
-    const rows = [["Data", "Tipo", "Entrada", "Saída", "Break(m)", "Total(h)", "HE(h)", "Noturno(h)", "Bruto(¥)"]];
+    const rows = [["Data", "Empresa", "Tipo", "Entrada", "Saída", "Break(m)", "Total(h)", "HE(h)", "Noturno(h)", "Bruto(¥)"]];
     monthEntries.forEach((e, i) => {
       const c = calcs[i];
-      rows.push([e.date, e.dayType, e.start || "", e.end || "", e.breakMinutes, c.totalHours.toFixed(2), c.overtimeHours.toFixed(2), c.nightHours.toFixed(2), c.grossPay]);
+      rows.push([e.date, e.company || "Anterior", e.dayType, e.start || "", e.end || "", e.breakMinutes, c.totalHours.toFixed(2), c.overtimeHours.toFixed(2), c.nightHours.toFixed(2), c.grossPay]);
     });
     const csv = rows.map(r => r.join(",")).join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
@@ -60,11 +60,22 @@ function ReportsTab({ entries, settings }) {
       </div>
 
       {/* Financial summary */}
+      {monthEntries.some(e => e.company) && <Card>
+        <div className="space-y-2 text-sm">
+          {companyTotals(monthEntries, calcs).map(row =>
+            <div key={row.name} className="flex justify-between items-center">
+              <span><strong>{row.name}</strong> · {formatMinutes(row.minutes)}
+                {row.transport > 0 && <small className="block">Inclui {YEN(row.transport)} de transporte</small>}
+              </span>
+              <strong style={{color:"var(--positive)"}}>{YEN(row.pay)}</strong>
+            </div>)}
+        </div>
+      </Card>}
       <Card>
         <SectionLabel>Resumo Financeiro</SectionLabel>
         <div className="space-y-2">
           <div className="flex justify-between items-center">
-            <span className="text-sm" style={{ color: "var(--text-sub)" }}>Salário (horas)</span>
+            <span className="text-sm" style={{ color: "var(--text-sub)" }}>Total dos turnos</span>
             <span className="text-sm font-mono font-semibold" style={{ color: "var(--text)" }}>{YEN(grossSalary)}</span>
           </div>
           {totalTeate > 0 && (
@@ -152,7 +163,7 @@ function ReportsTab({ entries, settings }) {
                   return (
                     <tr key={e.id} className="border-b last:border-0" style={{ borderColor: "var(--border)" }}>
                       <td className="py-1.5 pr-2">
-                        <div style={{ color: "var(--text)" }}>{fmtDate(e.date, { day: "2-digit", month: "2-digit" })}</div>
+                        <div style={{ color: "var(--text)" }}>{e.company} {fmtDate(e.date, { day: "2-digit", month: "2-digit" })}</div>
                         <div style={{ color: "var(--text-muted)" }}>{new Date(e.date + "T12:00:00").toLocaleDateString("pt-BR", { weekday: "short" })}</div>
                       </td>
                       <td className="text-right py-1.5 pr-2 font-mono" style={{ color: "var(--text-sub)" }}>{formatMinutes(c.totalMin)}</td>
@@ -219,11 +230,11 @@ function CompareTab({ entries, settings }) {
     const totalHours = calcs.reduce((a, c) => a + c.totalHours, 0);
     const otHours = calcs.reduce((a, c) => a + c.overtimeHours, 0);
     const grossSalary = calcs.reduce((a, c) => a + c.grossPay, 0);
-    const totalTeate = (settings.teate || []).filter(t => t.active).reduce((a, t) => a + (t.amount || 0), 0);
+    const totalTeate = monthlyBenefits(mEntries, settings).reduce((a, t) => a + (t.amount || 0), 0);
     const grossWithTeate = grossSalary + totalTeate;
     const { netPay, totalDeductions } = estimateDeductions(grossWithTeate, settings);
     const label = new Date(month + "-01T12:00:00").toLocaleDateString("pt-BR", { month: "short", year: "2-digit" });
-    const workedDays = mEntries.filter(e => e.dayType !== "yukyu").length;
+    const workedDays = workedDates(mEntries);
     const yukyuDays = mEntries.filter(e => e.dayType === "yukyu").length;
     return { month, label, totalHours, otHours, grossWithTeate, netPay, totalDeductions, workedDays, yukyuDays };
   });

@@ -5,7 +5,12 @@ import { YEN, formatMinutes } from "../utils/fmt.js";
 export function CalcDetailModal({ entry, settings, onClose }) {
   const calc = calcDay(entry, settings);
 
-  const rows = [
+  const rows = entry.company === "WE" ? [
+    { label: "WE · Horas líquidas", value: formatMinutes(calc.totalMin) },
+    { label: "Diária", value: YEN(calc.daily) },
+    { label: "Transporte", value: YEN(calc.commute) },
+    { label: "Total", value: YEN(calc.grossPay), bold: true },
+  ] : [
     calc.breakdown?.isYukyu
       ? { label: "有給休暇", value: "8h remuneradas", sub: "folga remunerada" }
       : { label: "Horas líquidas", value: formatMinutes(calc.totalMin), sub: `${entry.start}→${entry.end}, break ${entry.breakMinutes}m` },
@@ -14,7 +19,7 @@ export function CalcDetailModal({ entry, settings, onClose }) {
     calc.nightHours > 0 && { label: "Noturno (22h–05h)", value: formatMinutes(calc.nightMin), sub: "+25% adicional" },
     calc.isHoliday && { label: "Feriado", value: formatMinutes(calc.totalMin), sub: "+35%" },
     { label: "divider" },
-    { label: "Pagamento base", value: YEN(calc.normalPay), sub: `${calc.normalHours.toFixed(1)}h × ¥${settings.hourlyRate}` },
+    { label: "Pagamento base", value: YEN(calc.normalPay), sub: `${calc.normalHours.toFixed(1)}h × ¥${entry.company === "Pinto" ? 1900 : settings.hourlyRate}` },
     calc.overtimePay > 0 && { label: "Hora extra", value: YEN(calc.overtimePay), sub: [calc.breakdown.overtimeNormal > 0 && `${calc.breakdown.overtimeNormal.toFixed(1)}h×${Math.round((1 + calc.breakdown.rates.overtimeRate) * 100)}%`, calc.breakdown.overtimeHigh > 0 && `${calc.breakdown.overtimeHigh.toFixed(1)}h×${Math.round((1 + calc.breakdown.rates.overtimeHighRate) * 100)}% (acima 60h)`].filter(Boolean).join(' + ') },
     calc.nightPay > 0 && { label: "Adicional noturno", value: YEN(calc.nightPay), sub: `+${Math.round(calc.breakdown.rates.nightRate * 100)}%` },
     calc.holidayPay > 0 && { label: "Adicional feriado", value: YEN(calc.holidayPay), sub: `+${Math.round(calc.breakdown.rates.holidayRate * 100)}%` },

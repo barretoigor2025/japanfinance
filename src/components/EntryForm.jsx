@@ -4,9 +4,9 @@ import { calcDay, DAY_TYPES, checkConflict } from "../utils/calc.js";
 import { YEN, formatMinutes } from "../utils/fmt.js";
 
 export function EntryForm({ initial, settings, onSave, onClose, entries = [] }) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Tokyo" });
   const [form, setForm] = useState(initial || {
-    date: today, start: "09:00", end: "18:00", breakMinutes: settings.defaultBreak || 60,
+    date: today, company: "Pinto", start: "05:00", end: "14:00", breakMinutes: 60,
     dayType: "normal", note: "",
   });
 
@@ -26,6 +26,9 @@ export function EntryForm({ initial, settings, onSave, onClose, entries = [] }) 
     { value: 60, label: "1h" },
   ];
 
+  const invalid = !form.date || conflict?.duplicate || (form.dayType !== "yukyu" &&
+    (!form.start || !form.end || form.start === form.end || !(calc?.totalMin > 0))) ||
+    (form.company === "WE" && [form.daily, form.commute].some(v => v === "" || Number(v) < 0));
   function handleSave() {
     onSave({ ...form, breakMinutes: Number(form.breakMinutes), id: initial?.id || Date.now().toString() });
   }
@@ -35,7 +38,30 @@ export function EntryForm({ initial, settings, onSave, onClose, entries = [] }) 
       <div className="p-4 space-y-4">
         <Input label="Data" type="date" value={form.date} onChange={e => set("date", e.target.value)} />
 
-        {/* Day type */}
+        <div className="grid grid-cols-3 gap-2">
+          {[
+            ["Pinto", "05:00", "14:00", 60],
+            ["WE", "17:00", "01:45", 0],
+            ["", "05:45", "17:00", 60],
+          ].map(([company, start, end, breakMinutes]) => {
+            const active = (form.company || "") === company;
+            return <button key={company} className="rounded-xl py-2 text-xs"
+              style={{background: active ? "var(--text)" : "var(--bg-elevated)", color: active ? "var(--bg)" : "var(--text)"}}
+              onClick={() => setForm(f => ({...f, company, start, end, breakMinutes, breakStart: "", dayType: "normal",
+                daily: f.daily ?? 15350, commute: f.commute ?? 900 }))}>
+              <strong className="block text-sm">{company || "Anterior"}</strong>
+              {company ? start + "–" + end : "Personalizar"}
+            </button>;
+          })}
+        </div>
+        {form.company === "WE" ? <>
+          <div className="grid grid-cols-2 gap-3">
+            <Input label="Diária (¥)" type="number" min="0" value={form.daily ?? 15350} onChange={e => set("daily", e.target.value)} />
+            <Input label="Transporte (¥)" type="number" min="0" value={form.commute ?? 900} onChange={e => set("commute", e.target.value)} />
+          </div>
+          <p className="text-xs">A diária é fixa. Ajuste o valor se mudar a rota. Use a data de entrada.</p>
+        </> : <>
+        {form.company === "Pinto" && <p className="text-xs">¥1.900/h · Ajuste o horário e o intervalo abaixo.</p>}
         <div className="space-y-1.5">
           <label className="text-xs font-medium uppercase tracking-wide" style={{ color: "var(--text-muted)" }}>Tipo de Dia</label>
           <select
@@ -46,7 +72,7 @@ export function EntryForm({ initial, settings, onSave, onClose, entries = [] }) 
           >
             {DAY_TYPES.map(d => <option key={d.value} value={d.value}>{d.label}</option>)}
           </select>
-          {/* Shift presets */}
+          {!form.company && (
           <div className="flex gap-1.5">
             <button
               onClick={() => setForm(f => ({ ...f, dayType: "normal", start: "05:45", end: "17:00", breakMinutes: 60 }))}
@@ -76,7 +102,9 @@ export function EntryForm({ initial, settings, onSave, onClose, entries = [] }) 
               }}
             >⚡ Dobra</button>
           </div>
+          )}
         </div>
+        </>}
 
         {form.dayType !== "yukyu" && (
           <>
@@ -134,7 +162,7 @@ export function EntryForm({ initial, settings, onSave, onClose, entries = [] }) 
         {form.dayType === "yukyu" && (
           <div className="rounded-xl p-3 text-center" style={{ background: "rgba(34,197,94,0.08)", border: "1px solid rgba(34,197,94,0.2)" }}>
             <div className="text-sm font-semibold" style={{ color: "var(--positive)" }}>有給休暇 — 8h remuneradas</div>
-            <div className="text-lg font-mono font-bold mt-1" style={{ color: "var(--positive)" }}>{YEN(8 * settings.hourlyRate)}</div>
+            <div className="text-lg font-mono font-bold mt-1" style={{ color: "var(--positive)" }}>{YEN(calc?.grossPay)}</div>
           </div>
         )}
 
@@ -164,7 +192,7 @@ export function EntryForm({ initial, settings, onSave, onClose, entries = [] }) 
 
       <div className="flex gap-2 px-4 pb-4">
         <button onClick={onClose} className="flex-1 py-2.5 rounded-xl text-sm" style={{ border: "1px solid var(--border-mid)", color: "var(--text-sub)" }}>Cancelar</button>
-        <button onClick={handleSave} className="flex-1 py-2.5 rounded-xl font-semibold text-sm" style={{ background: "var(--text)", color: "var(--bg)" }}>Salvar</button>
+        <button disabled={invalid} onClick={handleSave} className="disabled:opacity-40 flex-1 py-2.5 rounded-xl font-semibold text-sm" style={{ background: "var(--text)", color: "var(--bg)" }}>Salvar</button>
       </div>
     </BottomSheet>
   );

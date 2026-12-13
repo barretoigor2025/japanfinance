@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Card, MonthPicker } from "../components/ui.jsx";
-import { calcDay, calcMonthEntries, estimateDeductions } from "../utils/calc.js";
+import { calcDay, workedDates, monthlyBenefits, companyTotals, calcMonthEntries, estimateDeductions } from "../utils/calc.js";
 import { getYukyuEntitlement } from "../utils/yukyu.js";
 import { YEN, formatMinutes, fmtDate, currentMonth } from "../utils/fmt.js";
 import { EntryForm } from "../components/EntryForm.jsx";
@@ -21,7 +21,7 @@ export function Dashboard({ entries, settings, onAddEntry }) {
   const otHours = calcs.reduce((a, c) => a + c.overtimeHours, 0);
   const otHoursHigh = calcs.reduce((a, c) => a + (c.breakdown?.overtimeHigh || 0), 0);
   const grossSalary = calcs.reduce((a, c) => a + c.grossPay, 0);
-  const activeTeate = (settings.teate || []).filter(t => t.active);
+  const activeTeate = monthlyBenefits(monthEntries, settings);
   const totalTeate = activeTeate.reduce((a, t) => a + (t.amount || 0), 0);
   const taxableTeate = activeTeate.filter(t => t.taxable).reduce((a, t) => a + (t.amount || 0), 0);
   const nonTaxableTeate = totalTeate - taxableTeate;
@@ -30,7 +30,7 @@ export function Dashboard({ entries, settings, onAddEntry }) {
   const additionalTeateDeductions = Math.max(0, payoutDeductions - salaryDeductions);
   const projectedPay = Math.max(0, salaryNetPay + totalTeate - additionalTeateDeductions);
 
-  const workedDays = monthEntries.filter(e => e.dayType !== "yukyu").length;
+  const workedDays = workedDates(monthEntries);
   const yukyuDays = monthEntries.filter(e => e.dayType === "yukyu").length;
   const grossPerWorkday = workedDays ? Math.round(grossSalary / workedDays) : 0;
   const netPerWorkday = workedDays ? Math.round(salaryNetPay / workedDays) : 0;
@@ -38,7 +38,7 @@ export function Dashboard({ entries, settings, onAddEntry }) {
   const entitlement = getYukyuEntitlement(settings.hireDate);
   const yukyuUsed = entries.filter(e => e.dayType === "yukyu").length;
   const yukyuBalance = Math.max(0, (entitlement?.daysTotal || 0) - yukyuUsed);
-  const lastEntry = [...entries].sort((a, b) => b.date.localeCompare(a.date))[0];
+  const lastEntry = [...entries].sort((a, b) => b.date.localeCompare(a.date) || (b.start || "").localeCompare(a.start || ""))[0];
 
   return (
     <div className="space-y-2 pb-20">
@@ -60,6 +60,17 @@ export function Dashboard({ entries, settings, onAddEntry }) {
       </div>
 
       <MonthPicker value={month} onChange={setMonth} />
+      {monthEntries.some(e => e.company) && <Card>
+        <div className="space-y-2 text-sm">
+          {companyTotals(monthEntries, calcs).map(row =>
+            <div key={row.name} className="flex justify-between items-center">
+              <span><strong>{row.name}</strong> · {formatMinutes(row.minutes)}
+                {row.transport > 0 && <small className="block">Inclui {YEN(row.transport)} de transporte</small>}
+              </span>
+              <strong style={{color:"var(--positive)"}}>{YEN(row.pay)}</strong>
+            </div>)}
+        </div>
+      </Card>}
 
       {/* Key metrics — 2×2 grid with moderate sizing */}
       <div className="grid grid-cols-2 gap-2">
@@ -192,7 +203,7 @@ export function Dashboard({ entries, settings, onAddEntry }) {
                 {fmtDate(lastEntry.date, { weekday: "short", day: "2-digit", month: "short" })}
               </div>
               {lastEntry.dayType !== "yukyu" && (
-                <div className="text-xs mt-0.5" style={{ color: "var(--text-muted)" }}>{lastEntry.start} → {lastEntry.end}</div>
+                <div className="text-xs mt-0.5" style={{ color: "var(--text-muted)" }}>{lastEntry.company} {lastEntry.start} → {lastEntry.end}</div>
               )}
             </div>
             <div className="text-right">

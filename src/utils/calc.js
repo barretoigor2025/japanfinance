@@ -89,7 +89,7 @@ function calcNightMinutes(startMin, endMin, rules, breakStartMin, breakMins) {
 
 export function calcDay(entry, settings, monthlyOvertimeSoFar = 0, overrideSplit = null) {
   const rules = getRules(settings);
-  const rate = settings.hourlyRate || 0;
+  const rate = entry.company === "Pinto" ? 1900 : settings.hourlyRate || 0;
 
   if (entry.dayType === "yukyu") {
     const pay = 8 * rate;
@@ -117,6 +117,18 @@ export function calcDay(entry, settings, monthlyOvertimeSoFar = 0, overrideSplit
   const breakStartMin = entry.breakStart ? parseTime(entry.breakStart) : null;
   const nightMin = calcNightMinutes(startMin, endMin > startMin ? endMin : endMin + 1440, rules, breakStartMin, breakMins);
   const nightHours = nightMin / 60;
+
+  if (entry.company === "WE") {
+    const daily = Number(entry.daily ?? 15350);
+    const commute = Number(entry.commute ?? 900);
+    return {
+      totalMin, totalHours, normalMin: totalMin, normalHours: totalHours,
+      nightMin, nightHours, overtimeDailyMin: 0, overtimeHours: 0,
+      daily, commute, grossPay: daily + commute, normalPay: daily + commute,
+      overtimePay: 0, nightPay: 0, holidayPay: 0, satSunPay: 0,
+      breakdown: { overtimeNormal: 0, overtimeHigh: 0, nightHours, rates: rules },
+    };
+  }
 
   const isHoliday = entry.dayType === "holiday";
   const isSaturday = entry.dayType === "saturday";
@@ -254,7 +266,7 @@ export function calcMonthEntries(allEntries, settings, month) {
   const weekRunningMin = {};
 
   const splits = windowEntries.map(e => {
-    if (e.dayType === "yukyu" || e.dayType === "holiday" || e.dayType === "saturday") {
+    if (e.company || e.dayType === "yukyu" || e.dayType === "holiday" || e.dayType === "saturday") {
       return null; // esses casos não usam overrideSplit (ver calcDay)
     }
     const startMin = parseTime(e.start);
@@ -271,12 +283,13 @@ export function calcMonthEntries(allEntries, settings, month) {
     return { normalMin, overtimeDailyMin: totalMin - normalMin };
   });
 
-  let accOT = 0;
+  const accOT = new Map();
   const results = [];
   windowEntries.forEach((e, i) => {
     if (e.date.slice(0, 7) !== month) return; // contexto da semana anterior, fora do resultado
-    const c = calcDay(e, settings, accOT, splits[i]);
-    accOT += c.overtimeHours;
+    const prior = accOT.get(e.company) || 0;
+    const c = calcDay(e, settings, prior, splits[i]);
+    accOT.set(e.company, prior + c.overtimeHours);
     results.push(c);
   });
   return results;
@@ -322,10 +335,42 @@ export function estimateDeductions(grossMonthly, settings) {
 }
 
 export function checkConflict(entry, entries, excludeId) {
-  const same = entries.filter(e => e.id !== excludeId && e.date === entry.date);
-  if (same.length === 0) return null;
-  const ex = same[0];
-  return { message: `Já existe um lançamento em ${entry.date}: ${ex.start}–${ex.end}` };
+  if (!entry.date || !entry.start || !entry.end) return null;
+  function interval(e) {
+    const day = Date.parse(e.date) / 60000;
+    return [day + parseTime(e.start), day + parseTime(e.end) + (e.end < e.start ? 1440 : 0)];
+  }
+  const [start, end] = interval(entry);
+  for (const e of entries) {
+    if ((excludeId != null && e.id === excludeId) || e.dayType === "yukyu") continue;
+    if (entry.company === "WE" && e.company === "WE" && e.date === entry.date)
+      return { message: "Diária WE já lançada. Edite o lançamento existente.", duplicate: true };
+    const [a, b] = interval(e);
+    if (a < end && start < b)
+      return { message: `${e.company || "Anterior"} · ${e.date} · ${e.start}–${e.end}` };
+  }
+  return null;
+}
+
+export function workedDates(entries) {
+  return new Set(entries.filter(e => e.dayType !== "yukyu").map(e => e.date)).size;
+}
+
+export function monthlyBenefits(entries, settings) {
+  return entries.some(e => !e.company) ? (settings.teate || []).filter(t => t.active) : [];
+}
+
+export function companyTotals(entries, calcs) {
+  const groups = new Map();
+  entries.forEach((e, i) => {
+    const name = e.company || "Anterior";
+    const row = groups.get(name) || { name, minutes: 0, pay: 0, transport: 0 };
+    row.minutes += calcs[i].totalMin;
+    row.pay += calcs[i].grossPay;
+    row.transport += calcs[i].commute || 0;
+    groups.set(name, row);
+  });
+  return [...groups.values()];
 }
 
 export const defaultSettings = {
