@@ -1,7 +1,7 @@
 import { pendingLeave } from "../utils/fujiLeave.js";
 import { useState } from "react";
 import { Card, MonthPicker, Badge, ConfirmBar } from "../components/ui.jsx";
-import { calcDay } from "../utils/calc.js";
+import { calcMonthEntries, dailyEarnings } from "../utils/calc.js";
 import { YEN, formatMinutes, currentMonth } from "../utils/fmt.js";
 import { buildHoursReportText } from "../utils/hoursReport.js";
 import { EntryForm } from "../components/EntryForm.jsx";
@@ -32,7 +32,7 @@ export function Entries({ appendMissing, entries, settings, onAddEntry, onDelete
   }
 
   function copyHoursReport() {
-    const text = buildHoursReportText(entries, settings, month, { dailyOnly: true });
+    const text = buildHoursReportText(entries, settings, month, { dailyOnly: false });
     navigator.clipboard.writeText(text).then(() => {
       setToast("✓ Copiado!");
       setTimeout(() => setToast(""), 2200);
@@ -41,11 +41,11 @@ export function Entries({ appendMissing, entries, settings, onAddEntry, onDelete
 
   const monthEntries = entries
     .filter(e => e.date.slice(0, 7) === month)
-    .sort((a, b) => b.date.localeCompare(a.date));
+    .sort((a, b) => a.date.localeCompare(b.date));
 
-  const calcsMap = Object.fromEntries(
-    monthEntries.map(e => [e.id, calcDay(e, settings)])
-  );
+  const days = dailyEarnings(monthEntries, calcMonthEntries(entries, settings, month));
+
+
 
   const dayTypeBadge = {
     holiday: { color: "red", label: "Feriado" },
@@ -107,15 +107,20 @@ export function Entries({ appendMissing, entries, settings, onAddEntry, onDelete
         </Card>
       ) : (
         <div className="space-y-2">
-          {monthEntries.map(e => {
-            const c = calcsMap[e.id];
+          {days.map(day=><section key={day.date} className="space-y-2 pb-2">
+            <div className="flex justify-between text-sm font-semibold pt-2">
+              <span>{new Date(day.date+"T12:00:00").toLocaleDateString("pt-BR",{weekday:"short",day:"2-digit",month:"short"})}</span>
+              <span>Total do dia · {YEN(day.total)}</span>
+            </div>
+            {day.items.map(({entry:e,calc:c})=>{
+
             const badge = dayTypeBadge[e.dayType];
-            const fullDate = new Date(e.date + "T12:00:00").toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "short" });
+
             return (
               <Card key={e.id}>
                 {/* Top row: date + amount */}
                 <div className="flex items-center justify-between mb-1">
-                  <span className="text-sm font-semibold" style={{ color: "var(--text)" }}>{fullDate} · {e.company || "Anterior"}</span>
+                  <span className="text-sm font-semibold" style={{ color: "var(--text)" }}>{e.company || "Anterior"}</span>
                   <span className="text-sm font-mono font-bold" style={{ color: "var(--positive)" }}>{YEN(c?.grossPay)}</span>
                 </div>
 
@@ -157,6 +162,7 @@ export function Entries({ appendMissing, entries, settings, onAddEntry, onDelete
               </Card>
             );
           })}
+          </section>)}
         </div>
       )}
 
