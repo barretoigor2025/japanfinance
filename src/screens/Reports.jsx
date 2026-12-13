@@ -1,6 +1,7 @@
+import { Fragment } from "react";
 import { useState } from "react";
 import { Card, MonthPicker, SectionLabel, Badge } from "../components/ui.jsx";
-import { workedDates, monthlyBenefits, companyTotals, calcMonthEntries, estimateDeductions } from "../utils/calc.js";
+import { dailyEarnings, workedDates, monthlyBenefits, companyTotals, calcMonthEntries, estimateDeductions } from "../utils/calc.js";
 import { YEN, formatMinutes, fmtDate, currentMonth } from "../utils/fmt.js";
 import { buildHoursReportText } from "../utils/hoursReport.js";
 
@@ -158,8 +159,10 @@ function ReportsTab({ entries, settings }) {
                 </tr>
               </thead>
               <tbody>
-                {monthEntries.map((e, i) => {
-                  const c = calcs[i];
+                {dailyEarnings(monthEntries,calcs).reverse().map(day=>
+                  <Fragment key={day.date}>
+                  {day.items.map(({entry:e,calc:c})=>{
+
                   return (
                     <tr key={e.id} className="border-b last:border-0" style={{ borderColor: "var(--border)" }}>
                       <td className="py-1.5 pr-2">
@@ -176,7 +179,12 @@ function ReportsTab({ entries, settings }) {
                       <td className="text-right py-1.5 font-mono font-semibold" style={{ color: "var(--positive)" }}>{YEN(c.grossPay)}</td>
                     </tr>
                   );
-                })}
+                })} 
+                  {day.items.length>1 && <tr style={{background:"var(--bg-elevated)"}}>
+                    <td colSpan={4} className="py-2 font-semibold">Total do dia {fmtDate(day.date,{day:"2-digit",month:"2-digit"})}</td>
+                    <td className="text-right font-bold">{YEN(day.total)}</td>
+                  </tr>}
+                  </Fragment>)}
               </tbody>
               <tfoot>
                 <tr className="border-t" style={{ borderColor: "var(--border-strong)" }}>
