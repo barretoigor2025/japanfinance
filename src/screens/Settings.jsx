@@ -1,6 +1,6 @@
 import { useState, useMemo } from "react";
 import { Card, Input, Toggle, SectionLabel } from "../components/ui.jsx";
-import { calcMonthEntries, estimateDeductions } from "../utils/calc.js";
+import { monthlyBenefits, calcMonthEntries, estimateDeductions } from "../utils/calc.js";
 import { getYukyuEntitlement } from "../utils/yukyu.js";
 import { YEN, fmtDate, currentMonth } from "../utils/fmt.js";
 import { TeateSection } from "../components/TeateSection.jsx";
@@ -21,7 +21,7 @@ export function Settings({ settings, setSettings, entries, auditHistory, setAudi
     const monthEntries = entries.filter(e => e.date.slice(0, 7) === auditMonth);
     if (monthEntries.length === 0) return { appBruto: 0, appLiquido: 0 };
     const gross = calcMonthEntries(entries, settings, auditMonth).reduce((a, c) => a + c.grossPay, 0);
-    const teate = (settings.teate || []).filter(t => t.active).reduce((a, t) => a + (t.amount || 0), 0);
+    const teate = monthlyBenefits(monthEntries, settings).reduce((a, t) => a + (t.amount || 0), 0);
     const grossWithTeate = gross + teate;
     const { netPay } = estimateDeductions(grossWithTeate, settings);
     return { appBruto: grossWithTeate, appLiquido: netPay };
@@ -65,10 +65,33 @@ export function Settings({ settings, setSettings, entries, auditHistory, setAudi
 
       {/* Worker profile */}
       <Card>
+        <SectionLabel>Pinto e WE · desde 14/12/2026</SectionLabel>
+        <div className="space-y-3 text-sm">
+          <div>
+            <strong>Pinto · ¥1.900/h</strong>
+            <p>05:00–14:00 · 1h de intervalo · ¥15.200</p>
+          </div>
+          <div>
+            <strong>WE · ¥16.250 por dia</strong>
+            <p>17:00–01:45 · ¥15.350 + ¥900 de transporte</p>
+          </div>
+          <div className="border-t pt-2" style={{borderColor:"var(--border)"}}>
+            <strong>Dois turnos padrão · ¥31.450</strong>
+            <p className="text-xs">Sem adicionais fixos mensais. Ajuste os horários e a diária da WE em Jornada.</p>
+          </div>
+        </div>
+      </Card>
+      <Card>
         <SectionLabel>Trabalhador</SectionLabel>
         <div className="space-y-3">
           <Input label="Nome" value={form.name} onChange={e => set("name", e.target.value)} placeholder="Seu nome completo" />
-          <div className="grid grid-cols-2 gap-3">
+            <Input label="Idade" type="number" min="18" max="80" value={form.age} onChange={e => set("age", parseInt(e.target.value) || 0)} />
+          <Input label="Prefeitura" value={form.prefecture} onChange={e => set("prefecture", e.target.value)} placeholder="ex: Aichi" />
+        </div>
+      </Card>
+      <details className="rounded-xl p-3" style={{background:"var(--bg-elevated)"}}>
+        <summary className="cursor-pointer text-sm font-semibold">Histórico · Fujishouji</summary>
+        <p className="my-2 text-xs">Os adicionais fixos só entram nos meses até novembro de 2026. Os 有給 de dezembro continuam pagos separadamente.</p>
             <div className="flex flex-col gap-1">
               <label className="text-xs font-medium uppercase tracking-wide" style={{ color: "var(--text-muted)" }}>Valor/hora (¥)</label>
               <div className="relative">
@@ -82,12 +105,7 @@ export function Settings({ settings, setSettings, entries, auditHistory, setAudi
                 />
               </div>
             </div>
-            <Input label="Idade" type="number" min="18" max="80" value={form.age} onChange={e => set("age", parseInt(e.target.value) || 0)} />
-          </div>
-          <Input label="Prefeitura" value={form.prefecture} onChange={e => set("prefecture", e.target.value)} placeholder="ex: Aichi" />
           <Input label="Data de contratação" type="date" value={form.hireDate} onChange={e => set("hireDate", e.target.value)} />
-        </div>
-      </Card>
 
       {/* Service time + Yukyu */}
       {form.hireDate && (
@@ -140,20 +158,12 @@ export function Settings({ settings, setSettings, entries, auditHistory, setAudi
         </Card>
       )}
 
-      {/* Calc mode — fixo, conferido contra o holerite real da empresa */}
+      {/* Teate */}
       <Card>
-        <SectionLabel>Modo de Cálculo</SectionLabel>
-        <div className="rounded-lg p-2.5 text-xs space-y-1" style={{ background: "var(--bg-elevated)", color: "var(--text-muted)" }}>
-          <div className="font-semibold" style={{ color: "var(--text-sub)" }}>Regras da 藤商事 (cooperativa de caminhoneiros, Aichi-ken)</div>
-          <div>Hora extra: banco de horas semanal (40h/semana), não limite diário de 8h — assim que a empresa paga os turnos de dobra na prática</div>
-          <div>HE +25% (até 60h/mês) · +50% (acima de 60h/mês)</div>
-          <div>Noturno 22h–05h: +25% · Feriado: +35%</div>
-          <div>Sábado (LSA Art.37): todas as horas como HE</div>
-        </div>
-        <p className="mt-2 text-xs" style={{ color: "var(--text-muted)" }}>
-          Conferido contra o holerite real de julho/2026. Como este app é de uso pessoal — uma pessoa, uma empresa — essas regras não são configuráveis; se a empresa mudar a forma de pagamento, é só pedir pra eu atualizar aqui.
-        </p>
+        <SectionLabel>手当 — Benefícios Fixos</SectionLabel>
+        <TeateSection teate={form.teate || []} onChange={v => set("teate", v)} />
       </Card>
+      </details>
 
       {/* Deductions */}
       <Card>
@@ -169,23 +179,12 @@ export function Settings({ settings, setSettings, entries, auditHistory, setAudi
             </div>
           )}
           <div className="rounded-lg p-2.5 text-xs space-y-1" style={{ background: "var(--bg-elevated)", color: "var(--text-muted)" }}>
-            <div className="font-semibold" style={{ color: "var(--text-sub)" }}>藤商事 (Aichi-ken)</div>
+            <div className="font-semibold" style={{ color: "var(--text-sub)" }}>Estimativa · Aichi-ken</div>
             <div>健康保険 10.5% total · 厚生年金 18.3% total · 介護 1.64% (40+)</div>
           </div>
         </div>
       </Card>
 
-      {/* Break default */}
-      <Card>
-        <SectionLabel>Padrão de Jornada</SectionLabel>
-        <Input label="Break padrão (minutos)" type="number" min="0" max="120" value={form.defaultBreak || 60} onChange={e => set("defaultBreak", parseInt(e.target.value) || 0)} />
-      </Card>
-
-      {/* Teate */}
-      <Card>
-        <SectionLabel>手当 — Benefícios Fixos</SectionLabel>
-        <TeateSection teate={form.teate || []} onChange={v => set("teate", v)} />
-      </Card>
 
       {/* Audit */}
       <Card>

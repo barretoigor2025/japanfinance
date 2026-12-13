@@ -138,7 +138,7 @@ function ReportsTab({ entries, settings }) {
           ))}
         </div>
         <p className="text-xs mt-3" style={{ color: "var(--text-muted)" }}>
-          * Valores estimados. Taxas: 藤商事, Aichi-ken. Consulte seu holerite real.
+          * Valores estimados. Descontos estimados para Aichi-ken. Consulte seu holerite real.
         </p>
       </Card>
 

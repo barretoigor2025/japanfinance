@@ -357,7 +357,7 @@ export function workedDates(entries) {
 }
 
 export function monthlyBenefits(entries, settings) {
-  return entries.some(e => !e.company) ? (settings.teate || []).filter(t => t.active) : [];
+  return entries.some(e => !e.company && e.date < "2026-12-01") ? (settings.teate || []).filter(t => t.active) : [];
 }
 
 export function companyTotals(entries, calcs) {
