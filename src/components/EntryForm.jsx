@@ -5,7 +5,7 @@ import { YEN, formatMinutes } from "../utils/fmt.js";
 
 export function EntryForm({ initial, settings, onSave, onClose, entries = [] }) {
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Tokyo" });
-  const [form, setForm] = useState(initial || {
+  const [form, setForm] = useState(initial ? {...initial, yukyuPay: initial.yukyuPay ?? (initial.dayType==="yukyu" && initial.company ? (initial.company==="WE"?15350:15200) : undefined)} : {
     date: today, company: "Pinto", start: "05:00", end: "14:00", breakMinutes: 60,
     dayType: "normal", note: "",
   });
@@ -26,7 +26,8 @@ export function EntryForm({ initial, settings, onSave, onClose, entries = [] }) 
     { value: 60, label: "1h" },
   ];
 
-  const invalid = !form.date || conflict?.duplicate || (form.dayType !== "yukyu" &&
+  const duplicateLeave = form.company && entries.some(e=>e.id!==initial?.id && e.date===form.date && e.company===form.company && (e.dayType==="yukyu" || form.dayType==="yukyu"));
+  const invalid = duplicateLeave || (!form.company && form.date >= "2026-12-14") || (form.company && form.date < "2026-12-14") || (form.dayType==="yukyu" && form.company && !(Number(form.yukyuPay)>0)) || !form.date || conflict?.duplicate || (form.dayType !== "yukyu" &&
     (!form.start || !form.end || form.start === form.end || !(calc?.totalMin > 0))) ||
     (form.company === "WE" && [form.daily, form.commute].some(v => v === "" || Number(v) < 0));
   function handleSave() {
@@ -34,15 +35,15 @@ export function EntryForm({ initial, settings, onSave, onClose, entries = [] }) 
   }
 
   return (
-    <BottomSheet onClose={onClose} title={initial ? "Editar Lançamento" : "Novo Lançamento"}>
+    <BottomSheet onClose={onClose} title={initial?.id ? "Editar Lançamento" : "Novo Lançamento"}>
       <div className="p-4 space-y-4">
         <Input label="Data" type="date" value={form.date} onChange={e => set("date", e.target.value)} />
 
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 gap-2">
           {[
             ["Pinto", "05:00", "14:00", 60],
             ["WE", "17:00", "01:45", 0],
-            ["", "05:45", "17:00", 60],
+            ...(form.date < "2026-12-14" ? [["", "05:45", "17:00", 60]] : []),
           ].map(([company, start, end, breakMinutes]) => {
             const active = (form.company || "") === company;
             return <button key={company} className="rounded-xl py-2 text-xs"
@@ -54,19 +55,19 @@ export function EntryForm({ initial, settings, onSave, onClose, entries = [] }) 
             </button>;
           })}
         </div>
-        {form.company === "WE" ? <>
+        {form.company === "WE" && form.dayType !== "yukyu" ? <>
           <div className="grid grid-cols-2 gap-3">
             <Input label="Diária (¥)" type="number" min="0" value={form.daily ?? 15350} onChange={e => set("daily", e.target.value)} />
             <Input label="Transporte (¥)" type="number" min="0" value={form.commute ?? 900} onChange={e => set("commute", e.target.value)} />
           </div>
           <p className="text-xs">A diária é fixa. Ajuste o valor se mudar a rota. Use a data de entrada.</p>
-        </> : <>
+        </> : null}
         {form.company === "Pinto" && <p className="text-xs">¥1.900/h · Ajuste o horário e o intervalo abaixo.</p>}
         <div className="space-y-1.5">
           <label className="text-xs font-medium uppercase tracking-wide" style={{ color: "var(--text-muted)" }}>Tipo de Dia</label>
           <select
             value={form.dayType}
-            onChange={e => set("dayType", e.target.value)}
+            onChange={e => setForm({...form, dayType:e.target.value, yukyuPay:e.target.value==="yukyu" ? (form.company==="WE"?15350:15200) : undefined})}
             className="w-full rounded-lg px-3 py-2 text-sm focus:outline-none"
             style={{ background: "var(--bg-elevated)", border: "1px solid var(--border-mid)", color: "var(--text)" }}
           >
@@ -104,7 +105,7 @@ export function EntryForm({ initial, settings, onSave, onClose, entries = [] }) 
           </div>
           )}
         </div>
-        </>}
+
 
         {form.dayType !== "yukyu" && (
           <>
@@ -158,10 +159,11 @@ export function EntryForm({ initial, settings, onSave, onClose, entries = [] }) 
           </div>
         )}
 
-        {/* Yukyu preview */}
+        {duplicateLeave && <p>Já existe lançamento para essa empresa nessa data.</p>}
+        {form.dayType==="yukyu" && form.company && <Input label="Valor do 有給 (¥)" type="number" min="1" value={form.yukyuPay ?? ""} onChange={e=>set("yukyuPay",Number(e.target.value))}/>} 
         {form.dayType === "yukyu" && (
           <div className="rounded-xl p-3 text-center" style={{ background: "rgba(34,197,94,0.08)", border: "1px solid rgba(34,197,94,0.2)" }}>
-            <div className="text-sm font-semibold" style={{ color: "var(--positive)" }}>有給休暇 — 8h remuneradas</div>
+            <div className="text-sm font-semibold" style={{ color: "var(--positive)" }}>有給休暇</div>
             <div className="text-lg font-mono font-bold mt-1" style={{ color: "var(--positive)" }}>{YEN(calc?.grossPay)}</div>
           </div>
         )}
