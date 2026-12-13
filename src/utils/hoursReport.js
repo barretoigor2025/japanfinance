@@ -92,7 +92,7 @@ export function buildHoursReportText(entries, settings, month, { dailyOnly = fal
     }
     for (const { e, c } of found) {
     if (e.dayType === "yukyu") {
-      lines.push(`${dateLabel} (${dow}) 有給休暇 (folga remunerada)`);
+      lines.push(`${dateLabel} (${dow}) ${e.company || "Anterior"} · 有給休暇 · ${YEN(c.grossPay)}`);
       continue;
     }
     const extras = [];
@@ -101,6 +101,7 @@ export function buildHoursReportText(entries, settings, month, { dailyOnly = fal
     const flag = e.dayType === "holiday" ? " [feriado]" : e.dayType === "saturday" ? " [sábado]" : e.dayType === "sunday" ? " [domingo]" : "";
     lines.push(`${dateLabel} (${dow}) ${e.company || "Anterior"} · ${YEN(c.grossPay)} · trabalhou de ${e.start} às ${e.end} (${c.totalHours.toFixed(1)}h)${extras.length ? " — " + extras.join(", ") : ""}${flag}`);
     }
+    if (found.length > 1) lines.push(`Total do dia ${dateLabel} · ${YEN(found.reduce((sum,x)=>sum+x.c.grossPay,0))}`);
   }
 
   return lines.join("\n");
