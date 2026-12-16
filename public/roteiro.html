@@ -7,7 +7,7 @@
 <link rel="manifest" href="./roteiro.webmanifest">
 <link rel="icon" type="image/png" href="./roteiro-192.png">
 <link rel="apple-touch-icon" href="./roteiro-180.png">
-<meta name="apple-mobile-web-app-title" content="Meu roteiro">
+<meta name="apple-mobile-web-app-title" content="Roteiro WE">
 <title>Meu roteiro · Japan Finance</title>
 <style>
 :root{color-scheme:light;font:16px system-ui,sans-serif;--bg:#fff;--ink:#161616;--line:#292929;--muted:#555;--soft:#f4f4f4;--green:#11643b;--red:#a12424;background:var(--bg);color:var(--ink)}
@@ -75,6 +75,7 @@ li+li{border-color:var(--hair)}
 .task.current{box-shadow:inset 3px 0 var(--green)}
 .task.done{color:var(--muted)}
 @media(max-width:480px){.tools{width:100%}}
+#finish-info{flex:1 0 100%;font-variant-numeric:tabular-nums;font-weight:600}
 </style>
 </head>
 <body>
@@ -93,6 +94,7 @@ li+li{border-color:var(--hair)}
   <div id="timer" class="timer" hidden>
     <output id="timer-value" aria-live="off"></output>
     <small id="timer-label"></small>
+    <small id="finish-info" hidden></small>
   </div>
   <div class="actions">
     <button id="complete" type="button">Ticar esta atividade</button>
@@ -101,13 +103,11 @@ li+li{border-color:var(--hair)}
   <progress id="progress" aria-label="Progresso do roteiro"></progress>
 </section>
 <nav aria-label="Exibição do roteiro">
-  <button type="button" data-view="pinto" aria-pressed="true">Pinto</button>
-  <button type="button" data-view="we" aria-pressed="false">WE</button>
+  <button type="button" data-view="we" aria-pressed="true">WE</button>
   <button type="button" data-view="log" aria-pressed="false">Log do dia</button>
 </nav>
 <main id="route">
-  <section class="view" id="pinto" aria-label="Pinto"></section>
-  <section class="view" id="we" aria-label="WE" hidden></section>
+  <section class="view" id="we" aria-label="WE"></section>
   <section class="view" id="log" aria-label="Log do dia" hidden>
     <p class="detail log-note" id="log-empty">Os checks deste dia aparecem aqui.</p>
     <ol id="log-list"></ol>
@@ -117,15 +117,6 @@ li+li{border-color:var(--hair)}
 <script>
 'use strict';
 
-const pintoStops = [
-  ['Nipatsu', 2, '05:50', '06:40', 4],
-  ['Naruko', 1, '07:10', '07:40', 3],
-  ['Sanage', 2, '07:50', '08:30', 1],
-  ['Nipatsu', 4, '10:10', '11:00', 2],
-  ['Sanage', 4, '11:25', '12:05', 1],
-  ['Naruko', 2, '12:10', '12:40', 3],
-  ['Nipatsu', 6, '13:00', '13:50', 4],
-];
 const wheelTrips = [
   ['18:00', '18:20', '18:35', '18:55'],
   ['19:10', '19:30', '19:45', '20:05'],
@@ -154,17 +145,6 @@ wheelTrips.forEach(([loadIn, loadOut, unloadIn, unloadOut], index) => {
 });
 
 const sections = [
-  {id:'pinto', tasks:[
-    {id:'home', title:'Sair de casa para a entrada da Pinto', detail:'Horário de saída a definir'},
-    {id:'pinto-clock', at:'05:00', title:'Bater o cartão na entrada da Pinto', detail:'Turno às 05:00 · Inokuchi-37 Homichō, Toyota'},
-    {id:'pinto-test', title:'Fazer o teste de álcool', detail:'Entrada da Pinto'},
-    {id:'pinto-shako', title:'Retirar o caminhão no shako da Pinto', detail:'Cerca de 5 min de carro a partir da entrada'},
-    ...pintoStops.map(([site, bin, entry, exit, bay]) => ({
-      id:'pinto-' + site + '-' + bin,
-      title:(site === 'Nipatsu' ? 'Carregar em ' : 'Descarregar em ') + site + ' · bin ' + bin,
-      at:entry, finish:exit, detail:windowText(entry, exit) + ' · Vaga ' + bay,
-    })),
-  ]},
   {id:'we', tasks:weTasks},
 ];
 
@@ -222,27 +202,25 @@ function formatDuration(seconds) {
     .map(part => String(part).padStart(2, '0')).join(':');
 }
 
-function timerState(task, dayKey, now) {
-  let target = deadline(dayKey, task.at, task.nextDay);
-  let label = 'Até ' + task.at + ' · ' + task.title;
-  if (task.until && now >= target) {
-    target = deadline(dayKey, task.until, task.nextDay);
-    label = 'Fim do intervalo às ' + task.until;
-  }
-  const remaining = target - now;
-  const late = remaining < 0;
-  const seconds = late ? Math.floor(-remaining / 1000) : Math.ceil(remaining / 1000);
-  const time = formatDuration(seconds);
-  return {time, late, label:late ? label + ' · horário passou' : label};
-}
-
 function renderTimer() {
   const timer = byId('timer');
-  timer.hidden = !timedTask;
-  if (!timedTask) return;
-  const {time, late, label} = timerState(timedTask, day.value, Date.now());
-  byId('timer-value').textContent = time;
-  byId('timer-label').textContent = label;
+  const task = timedTask;
+  timer.hidden = !task;
+  if (!task) return;
+  const now = Date.now();
+  const start = deadline(day.value, task.at, task.nextDay);
+  const endTime = task.finish ?? task.until ?? task.at;
+  const end = deadline(day.value, endTime, task.nextDay || endTime < task.at);
+  const before = now < start && end > start;
+  const late = now > end;
+  const remaining = target => formatDuration(Math.ceil((target - now) / 1000));
+  const action = task.until ? 'encerrar a pausa' : task.finish ? 'concluir' : 'sair do shako';
+  const label = before ? (task.until ? 'iniciar a pausa' : 'entrar') : action;
+  byId('timer-value').textContent = late ? formatDuration(Math.floor((now - end) / 1000)) : remaining(before ? start : end);
+  byId('timer-label').textContent = late ? 'de atraso · previsto ' + endTime :
+    'para ' + label + ' às ' + (before ? task.at : endTime);
+  byId('finish-info').hidden = !before;
+  byId('finish-info').textContent = before ? remaining(end) + ' para ' + action + ' às ' + endTime : '';
   timer.classList.toggle('late', late);
 }
 
@@ -354,6 +332,8 @@ function render() {
   renderLog(entries);
   byId('next-task').textContent = next ? next.title + ' · ' + next.detail : 'Roteiro concluído';
   renderTimer();
+  byId('complete').textContent = !next ? 'Concluído' : next.until ? 'Terminei a pausa' :
+    !next.finish ? 'Saí do shako' : next.id.startsWith('we-load-') ? 'Terminei de carregar' : 'Terminei de descarregar';
   byId('complete').disabled = !next;
   byId('complete').onclick = next ? () => setDone(next.id, true) : null;
   byId('reset-day').disabled = completed === 0;
@@ -406,6 +386,7 @@ day.addEventListener('change', () => {
   render();
 });
 addEventListener('storage', render);
+document.addEventListener('visibilitychange', renderTimer);
 setInterval(renderTimer, 1000);
 
 const installButton = byId('install');
