@@ -1,6 +1,7 @@
 import { pendingLeave } from "../utils/fujiLeave.js";
+import { reconcileWorkPeriod, WORK_MIGRATION_KEY } from "../utils/workPeriod.js";
 import { useState, useEffect } from "react";
-import { appendMissingEntries, dbGet, dbSet } from "../db/db.js";
+import { appendMissingEntries, dbGet, dbSet, migrateEntriesOnce } from "../db/db.js";
 
 const KEY = "entries";
 
@@ -11,11 +12,10 @@ export function useEntries() {
   useEffect(() => {
     async function initialize() {
       if (!(await dbGet("fujiClosed20261211", false))) {
-        const {next} = await appendMissingEntries(pendingLeave);
+        await appendMissingEntries(pendingLeave);
         await dbSet("fujiClosed20261211", true);
-        return next;
       }
-      return dbGet(KEY, []);
+      return migrateEntriesOnce(WORK_MIGRATION_KEY, reconcileWorkPeriod);
     }
     initialize().catch(()=>dbGet(KEY, [])).then(setEntriesState).finally(()=>setLoading(false));
   }, []);

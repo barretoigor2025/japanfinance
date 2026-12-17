@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Card, MonthPicker } from "../components/ui.jsx";
 import { dailyEarnings, workedDates, monthlyBenefits, companyTotals, calcMonthEntries, estimateDeductions } from "../utils/calc.js";
 import { companyLeave } from "../utils/yukyu.js";
+import { PINTO_PENDING_NOTE } from "../utils/workPeriod.js";
 import { YEN, formatMinutes, fmtDate, currentMonth } from "../utils/fmt.js";
 import { EntryForm } from "../components/EntryForm.jsx";
 import { YukyuModal } from "../components/YukyuModal.jsx";
@@ -21,6 +22,7 @@ export function Dashboard({ entries, settings, onAddEntry }) {
   const otHours = calcs.reduce((a, c) => a + c.overtimeHours, 0);
   const otHoursHigh = calcs.reduce((a, c) => a + (c.breakdown?.overtimeHigh || 0), 0);
   const grossSalary = calcs.reduce((a, c) => a + c.grossPay, 0);
+  const pintoPending = monthEntries.filter(e => e.company === "Pinto" && String(e.note || "").includes(PINTO_PENDING_NOTE)).length;
   const activeTeate = monthlyBenefits(monthEntries, settings);
   const totalTeate = activeTeate.reduce((a, t) => a + (t.amount || 0), 0);
   const taxableTeate = activeTeate.filter(t => t.taxable).reduce((a, t) => a + (t.amount || 0), 0);
@@ -66,6 +68,7 @@ export function Dashboard({ entries, settings, onAddEntry }) {
             <div key={row.name} className="flex justify-between items-center">
               <span><strong>{row.name}</strong> · {formatMinutes(row.minutes)}
                 {row.transport > 0 && <small className="block">Inclui {YEN(row.transport)} de transporte</small>}
+                {row.name === "Pinto" && pintoPending > 0 && <small className="block" style={{color:"var(--warning)"}}>Pagamento a confirmar · incluído na estimativa</small>}
               </span>
               <strong style={{color:"var(--positive)"}}>{YEN(row.pay)}</strong>
             </div>)}
@@ -169,7 +172,7 @@ export function Dashboard({ entries, settings, onAddEntry }) {
 
       <Card>
         <div className="text-xs mb-2">有給休暇 · Saldos estimados</div>
-        {["Pinto","WE"].map(company=>{
+        {["WE"].map(company=>{
           const {balance,history,entitlement}=companyLeave(entries,company);
           return <button key={company} className="flex w-full justify-between py-2 text-sm" onClick={()=>setShowYukyu(company)}>
             <strong>{company}</strong><span>{balance} dias · {history.length} usados</span>

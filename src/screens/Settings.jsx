@@ -65,18 +65,19 @@ export function Settings({ settings, setSettings, entries, auditHistory, setAudi
 
       {/* Worker profile */}
       <Card>
-        <SectionLabel>Pinto e WE · desde 14/12/2026</SectionLabel>
+        <SectionLabel>WE · empresa atual</SectionLabel>
         <div className="space-y-3 text-sm">
           <div>
-            <strong>Pinto · ¥1.900/h</strong>
-            <p>05:00–14:00 · 1h de intervalo · ¥15.200</p>
+            <strong>Pinto · histórico de 14 a 16/12/2026</strong>
+            <p>¥1.900/h · 05:00–14:00 · 1h de intervalo · ¥15.200 por turno padrão</p>
+            <p className="text-xs" style={{color:"var(--warning)"}}>Pagamento a confirmar. Sem novos lançamentos a partir de 17/12.</p>
           </div>
           <div>
             <strong>WE · ¥16.250 por dia</strong>
             <p>17:00–01:45 · ¥15.350 + ¥900 de transporte</p>
           </div>
           <div className="border-t pt-2" style={{borderColor:"var(--border)"}}>
-            <strong>Dois turnos padrão · ¥31.450</strong>
+            <strong>WE · ¥16.250 por dia a partir de 17/12</strong>
             <p className="text-xs">Sem adicionais fixos mensais. Ajuste os horários e a diária da WE em Jornada.</p>
           </div>
         </div>
@@ -89,7 +90,7 @@ export function Settings({ settings, setSettings, entries, auditHistory, setAudi
           <Input label="Prefeitura" value={form.prefecture} onChange={e => set("prefecture", e.target.value)} placeholder="ex: Aichi" />
         </div>
       </Card>
-      <Card><SectionLabel>有給 · Pinto e WE</SectionLabel><p className="text-sm">Admissão em 14/12/2026 nas duas empresas. Saldos separados na tela inicial.</p></Card>
+      <Card><SectionLabel>有給 · WE</SectionLabel><p className="text-sm">Admissão em 14/12/2026 na WE. A Pinto permanece somente no histórico.</p></Card>
 
       {/* Deductions */}
       <Card>

@@ -2,12 +2,13 @@ import { useState, useMemo } from "react";
 import { Input, BottomSheet, Pills } from "./ui.jsx";
 import { calcDay, DAY_TYPES, checkConflict } from "../utils/calc.js";
 import { YEN, formatMinutes } from "../utils/fmt.js";
+import { PINTO_LAST_DAY, PINTO_PENDING_NOTE } from "../utils/workPeriod.js";
 
 export function EntryForm({ initial, settings, onSave, onClose, entries = [] }) {
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Tokyo" });
   const [form, setForm] = useState(initial ? {...initial, yukyuPay: initial.yukyuPay ?? (initial.dayType==="yukyu" && initial.company ? (initial.company==="WE"?15350:15200) : undefined)} : {
-    date: today, company: "Pinto", start: "05:00", end: "14:00", breakMinutes: 60,
-    dayType: "normal", note: "",
+    date: today, company: "WE", start: "17:00", end: "01:45", breakMinutes: 0,
+    dayType: "normal", daily: 15350, commute: 900, note: "",
   });
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
@@ -27,7 +28,8 @@ export function EntryForm({ initial, settings, onSave, onClose, entries = [] }) 
   ];
 
   const duplicateLeave = form.company && entries.some(e=>e.id!==initial?.id && e.date===form.date && e.company===form.company && (e.dayType==="yukyu" || form.dayType==="yukyu"));
-  const invalid = duplicateLeave || (!form.company && form.date >= "2026-12-14") || (form.company && form.date < "2026-12-14") || (form.dayType==="yukyu" && form.company && !(Number(form.yukyuPay)>0)) || !form.date || conflict?.duplicate || (form.dayType !== "yukyu" &&
+  const pintoAfterEnd = form.company === "Pinto" && form.date > PINTO_LAST_DAY;
+  const invalid = pintoAfterEnd || duplicateLeave || (!form.company && form.date >= "2026-12-14") || (form.company && form.date < "2026-12-14") || (form.dayType==="yukyu" && form.company && !(Number(form.yukyuPay)>0)) || !form.date || conflict?.duplicate || (form.dayType !== "yukyu" &&
     (!form.start || !form.end || form.start === form.end || !(calc?.totalMin > 0))) ||
     (form.company === "WE" && [form.daily, form.commute].some(v => v === "" || Number(v) < 0));
   function handleSave() {
@@ -41,7 +43,7 @@ export function EntryForm({ initial, settings, onSave, onClose, entries = [] }) 
 
         <div className="grid grid-cols-2 gap-2">
           {[
-            ["Pinto", "05:00", "14:00", 60],
+            ...(form.date <= PINTO_LAST_DAY ? [["Pinto", "05:00", "14:00", 60]] : []),
             ["WE", "17:00", "01:45", 0],
             ...(form.date < "2026-12-14" ? [["", "05:45", "17:00", 60]] : []),
           ].map(([company, start, end, breakMinutes]) => {
@@ -49,6 +51,7 @@ export function EntryForm({ initial, settings, onSave, onClose, entries = [] }) 
             return <button key={company} className="rounded-xl py-2 text-xs"
               style={{background: active ? "var(--text)" : "var(--bg-elevated)", color: active ? "var(--bg)" : "var(--text)"}}
               onClick={() => setForm(f => ({...f, company, yukyuPay: undefined, start, end, breakMinutes, breakStart: "", dayType: "normal",
+                note: company === "Pinto" && !initial?.id && !f.note ? PINTO_PENDING_NOTE : f.note === PINTO_PENDING_NOTE && company !== "Pinto" ? "" : f.note,
                 daily: f.daily ?? 15350, commute: f.commute ?? 900 }))}>
               <strong className="block text-sm">{company || "Anterior"}</strong>
               {company ? start + "–" + end : "Personalizar"}
@@ -62,7 +65,8 @@ export function EntryForm({ initial, settings, onSave, onClose, entries = [] }) 
           </div>
           <p className="text-xs">A diária é fixa. Ajuste o valor se mudar a rota. Use a data de entrada.</p>
         </> : null}
-        {form.company === "Pinto" && <p className="text-xs">¥1.900/h · Ajuste o horário e o intervalo abaixo.</p>}
+        {form.company === "Pinto" && <p className="text-xs">¥1.900/h · Histórico até 16/12/2026. Ajuste o horário e o intervalo abaixo.</p>}
+        {pintoAfterEnd && <p className="text-xs" style={{color:"var(--warning)"}}>Último dia da Pinto: 16/12/2026. Selecione WE para lançar esta data.</p>}
         <div className="space-y-1.5">
           <label className="text-xs font-medium uppercase tracking-wide" style={{ color: "var(--text-muted)" }}>Tipo de Dia</label>
           <select
