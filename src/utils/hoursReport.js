@@ -1,4 +1,4 @@
-import { calcDay, workedDates, monthlyBenefits, companyTotals, calcMonthEntries, getRules, estimateDeductions } from "./calc.js";
+import { workLabel, calcDay, workedDates, monthlyBenefits, companyTotals, calcMonthEntries, getRules, estimateDeductions } from "./calc.js";
 import { YEN, fmtDate } from "./fmt.js";
 
 // Monta o texto do relatório de horas (estilo WhatsApp) para um mês
@@ -92,14 +92,14 @@ export function buildHoursReportText(entries, settings, month, { dailyOnly = fal
     }
     for (const { e, c } of found) {
     if (e.dayType === "yukyu") {
-      lines.push(`${dateLabel} (${dow}) ${e.company || "Anterior"} · 有給休暇 · ${YEN(c.grossPay)}`);
+      lines.push(`${dateLabel} (${dow}) ${workLabel(e)} · 有給休暇 · ${YEN(c.grossPay)}`);
       continue;
     }
     const extras = [];
     if (c.overtimeHours > 0) extras.push(`HE ${c.overtimeHours.toFixed(1)}h`);
     if (c.nightHours > 0) extras.push(`Not ${c.nightHours.toFixed(1)}h`);
     const flag = e.dayType === "holiday" ? " [feriado]" : e.dayType === "saturday" ? " [sábado]" : e.dayType === "sunday" ? " [domingo]" : "";
-    lines.push(`${dateLabel} (${dow}) ${e.company || "Anterior"} · ${YEN(c.grossPay)} · trabalhou de ${e.start} às ${e.end} (${c.totalHours.toFixed(1)}h)${extras.length ? " — " + extras.join(", ") : ""}${flag}`);
+    lines.push(`${dateLabel} (${dow}) ${workLabel(e)} · ${YEN(c.grossPay)} · trabalhou de ${e.start} às ${e.end} (${c.totalHours.toFixed(1)}h)${extras.length ? " — " + extras.join(", ") : ""}${flag}`);
     }
     if (found.length > 1) lines.push(`Total do dia ${dateLabel} · ${YEN(found.reduce((sum,x)=>sum+x.c.grossPay,0))}`);
   }

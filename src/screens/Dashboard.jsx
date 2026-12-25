@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Card, MonthPicker } from "../components/ui.jsx";
-import { dailyEarnings, workedDates, monthlyBenefits, companyTotals, calcMonthEntries, estimateDeductions } from "../utils/calc.js";
+import { workLabel, dailyEarnings, workedDates, monthlyBenefits, companyTotals, calcMonthEntries, estimateDeductions } from "../utils/calc.js";
 import { companyLeave } from "../utils/yukyu.js";
 import { PINTO_PENDING_NOTE } from "../utils/workPeriod.js";
 import { YEN, formatMinutes, fmtDate, currentMonth } from "../utils/fmt.js";
@@ -68,7 +68,7 @@ export function Dashboard({ entries, settings, onAddEntry }) {
             <div key={row.name} className="flex justify-between items-center">
               <span><strong>{row.name}</strong> · {formatMinutes(row.minutes)}
                 {row.transport > 0 && <small className="block">Inclui {YEN(row.transport)} de transporte</small>}
-                {row.name === "Pinto" && pintoPending > 0 && <small className="block" style={{color:"var(--warning)"}}>Pagamento a confirmar · incluído na estimativa</small>}
+                {((row.name === "Pinto" && pintoPending > 0) || monthEntries.some(e => workLabel(e) === row.name && e.company === "WE" && String(e.note || "").includes("Pagamento a confirmar"))) && <small className="block" style={{color:"var(--warning)"}}>Pagamento a confirmar · incluído na estimativa</small>}
               </span>
               <strong style={{color:"var(--positive)"}}>{YEN(row.pay)}</strong>
             </div>)}
@@ -193,7 +193,7 @@ export function Dashboard({ entries, settings, onAddEntry }) {
               <div className="rounded-xl p-3" key={row.name} style={{background:"var(--bg-elevated)"}}>
                 <div className="font-semibold text-sm">{row.name}</div>
                 <div className="font-bold text-lg">{YEN(row.pay)}</div>
-                {latest.items.filter(({entry})=>(entry.company || "Anterior")===row.name).map(({entry,calc})=>
+                {latest.items.filter(({entry})=>workLabel(entry)===row.name).map(({entry,calc})=>
                   <div key={entry.id} className="text-xs" style={{color:"var(--text-sub)"}}>
                     {entry.dayType==="yukyu" ? "有給" : entry.start+"–"+entry.end+" · "+formatMinutes(calc.totalMin)}
                   </div>)}

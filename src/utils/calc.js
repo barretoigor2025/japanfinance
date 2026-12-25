@@ -334,6 +334,14 @@ export function estimateDeductions(grossMonthly, settings) {
   return { deductions, totalDeductions, netPay, totalRate: totalDeductions / grossMonthly };
 }
 
+export function workLabel(entry) {
+  return entry.company === "WE" && entry.route?.trim() ? "WE · " + entry.route.trim() : (entry.company || "Anterior");
+}
+
+export function workRouteKey(entry) {
+  return (entry.route?.trim() || "Rodas").toLocaleLowerCase("pt-BR");
+}
+
 export function checkConflict(entry, entries, excludeId) {
   if (!entry.date || !entry.start || !entry.end) return null;
   function interval(e) {
@@ -341,10 +349,10 @@ export function checkConflict(entry, entries, excludeId) {
     return [day + parseTime(e.start), day + parseTime(e.end) + (e.end < e.start ? 1440 : 0)];
   }
   const [start, end] = interval(entry);
+  if (entry.company === "WE" && entries.some(e => e.id !== excludeId && e.company === "WE" && e.date === entry.date && e.dayType !== "yukyu" && workRouteKey(e) === workRouteKey(entry)))
+    return { message: "Diária desta linha WE já lançada. Edite o lançamento existente.", duplicate: true };
   for (const e of entries) {
     if ((excludeId != null && e.id === excludeId) || e.dayType === "yukyu") continue;
-    if (entry.company === "WE" && e.company === "WE" && e.date === entry.date)
-      return { message: "Diária WE já lançada. Edite o lançamento existente.", duplicate: true };
     const [a, b] = interval(e);
     if (a < end && start < b)
       return { message: `${e.company || "Anterior"} · ${e.date} · ${e.start}–${e.end}` };
@@ -363,7 +371,7 @@ export function monthlyBenefits(entries, settings) {
 export function companyTotals(entries, calcs) {
   const groups = new Map();
   entries.forEach((e, i) => {
-    const name = e.company || "Anterior";
+    const name = workLabel(e);
     const row = groups.get(name) || { name, minutes: 0, pay: 0, transport: 0 };
     row.minutes += calcs[i].totalMin;
     row.pay += calcs[i].grossPay;

@@ -51,7 +51,7 @@ export function EntryForm({ initial, settings, onSave, onClose, entries = [] }) 
             return <button key={company} className="rounded-xl py-2 text-xs"
               style={{background: active ? "var(--text)" : "var(--bg-elevated)", color: active ? "var(--bg)" : "var(--text)"}}
               onClick={() => setForm(f => ({...f, company, yukyuPay: undefined, start, end, breakMinutes, breakStart: "", dayType: "normal",
-                note: company === "Pinto" && !initial?.id && !f.note ? PINTO_PENDING_NOTE : f.note === PINTO_PENDING_NOTE && company !== "Pinto" ? "" : f.note,
+                route: company === "WE" ? f.route : "", note: company === "Pinto" && !initial?.id && !f.note ? PINTO_PENDING_NOTE : f.note === PINTO_PENDING_NOTE && company !== "Pinto" ? "" : f.note,
                 daily: f.daily ?? 15350, commute: f.commute ?? 900 }))}>
               <strong className="block text-sm">{company || "Anterior"}</strong>
               {company ? start + "–" + end : "Personalizar"}
@@ -59,6 +59,7 @@ export function EntryForm({ initial, settings, onSave, onClose, entries = [] }) 
           })}
         </div>
         {form.company === "WE" && form.dayType !== "yukyu" ? <>
+          <Input label="Linha (vazio = Rodas)" value={form.route || ""} onChange={e => set("route", e.target.value)} placeholder="Outra linha" />
           <div className="grid grid-cols-2 gap-3">
             <Input label="Diária (¥)" type="number" min="0" value={form.daily ?? 15350} onChange={e => set("daily", e.target.value)} />
             <Input label="Transporte (¥)" type="number" min="0" value={form.commute ?? 900} onChange={e => set("commute", e.target.value)} />

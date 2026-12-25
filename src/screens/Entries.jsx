@@ -1,7 +1,7 @@
 import { pendingLeave } from "../utils/fujiLeave.js";
 import { useState } from "react";
 import { Card, MonthPicker, Badge, ConfirmBar } from "../components/ui.jsx";
-import { calcMonthEntries, dailyEarnings } from "../utils/calc.js";
+import { calcMonthEntries, dailyEarnings, workLabel, checkConflict } from "../utils/calc.js";
 import { YEN, formatMinutes, currentMonth } from "../utils/fmt.js";
 import { buildHoursReportText } from "../utils/hoursReport.js";
 import { EntryForm } from "../components/EntryForm.jsx";
@@ -18,6 +18,33 @@ export function Entries({ appendMissing, entries, settings, onAddEntry, onDelete
   const [saving, setSaving] = useState(false);
   const [receipt, setReceipt] = useState("");
   const pending = pendingLeave(entries);
+  const [batchOpen,setBatchOpen] = useState(false);
+  const [batchText,setBatchText] = useState("");
+  const [batchStatus,setBatchStatus] = useState("");
+  const [batchBusy,setBatchBusy] = useState(false);
+  async function importBatch() {
+    setBatchBusy(true); setBatchStatus("");
+    try {
+      const rows = batchText.trim().split(/\r?\n/).filter(Boolean).map(line => {
+        const [date,route,start,end,daily,commute,note="",...rest] = line.split(";").map(s=>s.trim());
+        const validDate = /^\d{4}-\d{2}-\d{2}$/.test(date) && !isNaN(Date.parse(date)) && new Date(date).toISOString().slice(0,10)===date;
+        const validTime = t=> /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
+        if (rest.length || !validDate || date < "2026-12-14" || !validTime(start) || !validTime(end) || start===end || !/^\d+$/.test(daily) || !/^\d+$/.test(commute)) throw new Error("Linha inválida: "+line);
+        return {id:crypto.randomUUID(),date,company:"WE",route,start,end,dayType:"normal",breakMinutes:0,daily:Number(daily),commute:Number(commute),note};
+      });
+      if (!rows.length || rows.length>100) throw new Error("Informe de 1 a 100 linhas.");
+      const count = await appendMissing(existing => {
+        const added=[];
+        for (const row of rows) {
+          if (checkConflict(row,[...existing,...added],row.id) || existing.some(e=>e.date===row.date && e.company==="WE" && e.dayType==="yukyu")) continue;
+          added.push(row);
+        }
+        return added;
+      });
+      setBatchStatus(count+" lançamentos gravados; "+(rows.length-count)+" já existentes ou em conflito, preservados.");
+    } catch(err) { setBatchStatus(err.message || "Não foi possível importar."); }
+    finally {setBatchBusy(false);}
+  }
 
   async function saveLeave() {
     setSaving(true);
@@ -80,6 +107,15 @@ export function Entries({ appendMissing, entries, settings, onAddEntry, onDelete
         </button>
       </div>
 
+      <Card>
+        <button className="text-sm font-semibold" onClick={()=>setBatchOpen(v=>!v)}>Importar jornadas WE</button>
+        {batchOpen && <div className="space-y-2 mt-2">
+          <p className="text-xs">Uma jornada por linha: data;linha;entrada;saída;diária;transporte;observação. Linha vazia = Rodas. Sem intervalo. Registros existentes ou conflitantes serão preservados.</p>
+          <textarea aria-label="Jornadas para importar" className="w-full rounded-lg p-2 text-xs" rows={5} value={batchText} onChange={ev=>setBatchText(ev.target.value)} style={{background:"var(--bg-elevated)",color:"var(--text)"}}/>
+          <button disabled={batchBusy || !batchText.trim()} className="w-full rounded-xl py-2 text-sm font-semibold" style={{background:"var(--text)",color:"var(--bg)"}} onClick={importBatch}>{batchBusy?"Importando…":"Gravar jornadas sem duplicar"}</button>
+          {batchStatus && <p role="status" className="text-xs">{batchStatus}</p>}
+        </div>}
+      </Card>
       {["2026-11", "2026-12"].includes(month) && (pending.length > 0 || receipt) && (
         <Card>
           <div className="space-y-2 text-sm">
@@ -120,7 +156,7 @@ export function Entries({ appendMissing, entries, settings, onAddEntry, onDelete
               <Card key={e.id}>
                 {/* Top row: date + amount */}
                 <div className="flex items-center justify-between mb-1">
-                  <span className="text-sm font-semibold" style={{ color: "var(--text)" }}>{e.company || "Anterior"}</span>
+                  <span className="text-sm font-semibold" style={{ color: "var(--text)" }}>{workLabel(e)}</span>
                   <span className="text-sm font-mono font-bold" style={{ color: "var(--positive)" }}>{YEN(c?.grossPay)}</span>
                 </div>
 
