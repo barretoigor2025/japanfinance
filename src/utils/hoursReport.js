@@ -55,7 +55,7 @@ export function buildHoursReportText(entries, settings, month, { dailyOnly = fal
 
   lines.push("*Pagamento (calculado pelo app)*");
   for (const row of companyTotals(monthEntries, calcs))
-    lines.push(`  ${row.name}: ${YEN(row.pay)}${row.transport ? " (inclui transporte " + YEN(row.transport) + ")" : ""}`);
+    lines.push(`  ${row.name}: ${YEN(row.pay)}${row.transport ? " (inclui transporte " + YEN(row.transport) + ")" : ""}${row.pendingCount ? " · Pendente fora da previsão: " + YEN(row.pendingPay) : ""}`);
   lines.push(`  Normal: ${YEN(normalPaySum)}`);
   lines.push(`  Hora extra: ${YEN(overtimePaySum)}`);
   if (nightPaySum > 0) lines.push(`  Noturno: ${YEN(nightPaySum)}`);
@@ -91,15 +91,16 @@ export function buildHoursReportText(entries, settings, month, { dailyOnly = fal
       continue;
     }
     for (const { e, c } of found) {
+    const payment = c.paymentPending ? YEN(c.pendingPay) + " pendente (fora da previsão)" : YEN(c.grossPay);
     if (e.dayType === "yukyu") {
-      lines.push(`${dateLabel} (${dow}) ${workLabel(e)} · 有給休暇 · ${YEN(c.grossPay)}`);
+      lines.push(`${dateLabel} (${dow}) ${workLabel(e)} · 有給休暇 · ${payment}`);
       continue;
     }
     const extras = [];
     if (c.overtimeHours > 0) extras.push(`HE ${c.overtimeHours.toFixed(1)}h`);
     if (c.nightHours > 0) extras.push(`Not ${c.nightHours.toFixed(1)}h`);
     const flag = e.dayType === "holiday" ? " [feriado]" : e.dayType === "saturday" ? " [sábado]" : e.dayType === "sunday" ? " [domingo]" : "";
-    lines.push(`${dateLabel} (${dow}) ${workLabel(e)} · ${YEN(c.grossPay)} · trabalhou de ${e.start} às ${e.end} (${c.totalHours.toFixed(1)}h)${extras.length ? " — " + extras.join(", ") : ""}${flag}`);
+    lines.push(`${dateLabel} (${dow}) ${workLabel(e)} · ${payment} · trabalhou de ${e.start} às ${e.end} (${c.totalHours.toFixed(1)}h)${extras.length ? " — " + extras.join(", ") : ""}${flag}`);
     }
     if (found.length > 1) lines.push(`Total do dia ${dateLabel} · ${YEN(found.reduce((sum,x)=>sum+x.c.grossPay,0))}`);
   }

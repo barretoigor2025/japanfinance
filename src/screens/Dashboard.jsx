@@ -2,7 +2,6 @@ import { useState } from "react";
 import { Card, MonthPicker } from "../components/ui.jsx";
 import { workLabel, dailyEarnings, workedDates, monthlyBenefits, companyTotals, calcMonthEntries, estimateDeductions } from "../utils/calc.js";
 import { companyLeave } from "../utils/yukyu.js";
-import { PINTO_PENDING_NOTE } from "../utils/workPeriod.js";
 import { YEN, formatMinutes, fmtDate, currentMonth } from "../utils/fmt.js";
 import { EntryForm } from "../components/EntryForm.jsx";
 import { YukyuModal } from "../components/YukyuModal.jsx";
@@ -22,7 +21,6 @@ export function Dashboard({ entries, settings, onAddEntry }) {
   const otHours = calcs.reduce((a, c) => a + c.overtimeHours, 0);
   const otHoursHigh = calcs.reduce((a, c) => a + (c.breakdown?.overtimeHigh || 0), 0);
   const grossSalary = calcs.reduce((a, c) => a + c.grossPay, 0);
-  const pintoPending = monthEntries.filter(e => e.company === "Pinto" && String(e.note || "").includes(PINTO_PENDING_NOTE)).length;
   const activeTeate = monthlyBenefits(monthEntries, settings);
   const totalTeate = activeTeate.reduce((a, t) => a + (t.amount || 0), 0);
   const taxableTeate = activeTeate.filter(t => t.taxable).reduce((a, t) => a + (t.amount || 0), 0);
@@ -68,7 +66,8 @@ export function Dashboard({ entries, settings, onAddEntry }) {
             <div key={row.name} className="flex justify-between items-center">
               <span><strong>{row.name}</strong> · {formatMinutes(row.minutes)}
                 {row.transport > 0 && <small className="block">Inclui {YEN(row.transport)} de transporte</small>}
-                {((row.name === "Pinto" && pintoPending > 0) || monthEntries.some(e => workLabel(e) === row.name && e.company === "WE" && String(e.note || "").includes("Pagamento a confirmar"))) && <small className="block" style={{color:"var(--warning)"}}>Pagamento a confirmar · incluído na estimativa</small>}
+                {row.pendingCount > 0 && <small className="block" style={{color:"var(--warning)"}}>Pendente: {YEN(row.pendingPay)} · fora da previsão</small>}
+                {monthEntries.some(e => workLabel(e) === row.name && e.company === "WE" && String(e.note || "").includes("Pagamento a confirmar")) && <small className="block" style={{color:"var(--warning)"}}>Pagamento a confirmar · incluído na estimativa</small>}
               </span>
               <strong style={{color:"var(--positive)"}}>{YEN(row.pay)}</strong>
             </div>)}
@@ -198,6 +197,7 @@ export function Dashboard({ entries, settings, onAddEntry }) {
                     {entry.dayType==="yukyu" ? "有給" : entry.start+"–"+entry.end+" · "+formatMinutes(calc.totalMin)}
                   </div>)}
                 {row.transport>0 && <div className="text-xs mt-1">Inclui {YEN(row.transport)} de transporte</div>}
+                {row.pendingCount>0 && <div className="text-xs" style={{color:"var(--warning)"}}>Pendente: {YEN(row.pendingPay)} · fora da previsão</div>}
               </div>
             ))}
           </div>

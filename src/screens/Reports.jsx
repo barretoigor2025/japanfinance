@@ -38,10 +38,10 @@ function ReportsTab({ entries, settings }) {
   }
 
   function exportCSV() {
-    const rows = [["Data", "Empresa", "Tipo", "Entrada", "Saída", "Break(m)", "Total(h)", "HE(h)", "Noturno(h)", "Bruto(¥)"]];
+    const rows = [["Data", "Empresa", "Tipo", "Entrada", "Saída", "Break(m)", "Total(h)", "HE(h)", "Noturno(h)", "Bruto previsto(¥)", "Pendente(¥)", "Status"]];
     monthEntries.forEach((e, i) => {
       const c = calcs[i];
-      rows.push([e.date, workLabel(e), e.dayType, e.start || "", e.end || "", e.breakMinutes, c.totalHours.toFixed(2), c.overtimeHours.toFixed(2), c.nightHours.toFixed(2), c.grossPay]);
+      rows.push([e.date, workLabel(e), e.dayType, e.start || "", e.end || "", e.breakMinutes, c.totalHours.toFixed(2), c.overtimeHours.toFixed(2), c.nightHours.toFixed(2), c.grossPay, c.pendingPay || 0, c.paymentPending ? "Pendente" : "Incluído"]);
     });
     const csv = rows.map(r => r.join(",")).join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
@@ -67,6 +67,7 @@ function ReportsTab({ entries, settings }) {
             <div key={row.name} className="flex justify-between items-center">
               <span><strong>{row.name}</strong> · {formatMinutes(row.minutes)}
                 {row.transport > 0 && <small className="block">Inclui {YEN(row.transport)} de transporte</small>}
+                {row.pendingCount > 0 && <small className="block" style={{color:"var(--warning)"}}>Pendente: {YEN(row.pendingPay)} · fora da previsão</small>}
               </span>
               <strong style={{color:"var(--positive)"}}>{YEN(row.pay)}</strong>
             </div>)}
@@ -176,7 +177,7 @@ function ReportsTab({ entries, settings }) {
                       <td className="text-right py-1.5 pr-2 font-mono" style={{ color: c.nightHours > 0 ? "var(--night)" : "var(--text-muted)" }}>
                         {c.nightHours > 0 ? formatMinutes(c.nightMin) : "—"}
                       </td>
-                      <td className="text-right py-1.5 font-mono font-semibold" style={{ color: "var(--positive)" }}>{YEN(c.grossPay)}</td>
+                      <td className="text-right py-1.5 font-mono font-semibold" style={{ color: "var(--positive)" }}>{YEN(c.grossPay)}{c.paymentPending && <div style={{color:"var(--warning)"}}>Pendente: {YEN(c.pendingPay)}</div>}</td>
                     </tr>
                   );
                 })} 

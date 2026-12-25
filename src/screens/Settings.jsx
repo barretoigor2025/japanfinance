@@ -70,15 +70,15 @@ export function Settings({ settings, setSettings, entries, auditHistory, setAudi
           <div>
             <strong>Pinto · histórico de 14 a 16/12/2026</strong>
             <p>¥1.900/h · 05:00–14:00 · 1h de intervalo · ¥15.200 por turno padrão</p>
-            <p className="text-xs" style={{color:"var(--warning)"}}>Pagamento a confirmar. Sem novos lançamentos a partir de 17/12.</p>
+            <p className="text-xs" style={{color:"var(--warning)"}}>Pagamento a confirmar · fora da previsão até confirmação em Jornada. Sem novos lançamentos a partir de 17/12.</p>
           </div>
           <div>
-            <strong>WE · ¥16.250 por dia</strong>
+            <strong>WE · Rodas desde 14/12 · ¥16.250 por dia padrão</strong>
             <p>17:00–01:45 · ¥15.350 + ¥900 de transporte</p>
           </div>
           <div className="border-t pt-2" style={{borderColor:"var(--border)"}}>
-            <strong>WE · ¥16.250 por dia a partir de 17/12</strong>
-            <p className="text-xs">Sem adicionais fixos mensais. Ajuste os horários e a diária da WE em Jornada.</p>
+            <strong>WE · Vuteq · ¥9.500 por dia trabalhado</strong>
+            <p className="text-xs">Sem lançar dias automaticamente. Registre o horário real e eventual transporte adicional confirmado em Jornada.</p>
           </div>
         </div>
       </Card>

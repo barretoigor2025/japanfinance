@@ -3,7 +3,8 @@ import { calcDay } from "../utils/calc.js";
 import { YEN, formatMinutes } from "../utils/fmt.js";
 
 export function CalcDetailModal({ entry, settings, onClose }) {
-  const calc = calcDay(entry, settings);
+  const result = calcDay(entry, settings);
+  const calc = result.nominal || result;
 
   const rows = entry.company === "WE" ? [
     { label: "WE · Horas líquidas", value: formatMinutes(calc.totalMin) },
@@ -30,6 +31,7 @@ export function CalcDetailModal({ entry, settings, onClose }) {
   return (
     <BottomSheet onClose={onClose} title="Detalhamento">
       <div className="p-4 space-y-0">
+        {result.paymentPending && <p className="text-sm mb-3" style={{color:"var(--warning)"}}>Pagamento a confirmar: {YEN(result.pendingPay)}. Incluído na previsão: {YEN(result.grossPay)}.</p>}
         {rows.map((r, i) =>
           r.label === "divider" ? (
             <div key={i} className="border-t my-2" style={{ borderColor: "var(--border)" }} />

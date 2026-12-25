@@ -1,6 +1,6 @@
 import { useState, useMemo } from "react";
 import { Input, BottomSheet, Pills } from "./ui.jsx";
-import { calcDay, DAY_TYPES, checkConflict } from "../utils/calc.js";
+import { calcDay, DAY_TYPES, checkConflict, isVuteqRoute, VUTEQ_DAILY } from "../utils/calc.js";
 import { YEN, formatMinutes } from "../utils/fmt.js";
 import { PINTO_LAST_DAY, PINTO_PENDING_NOTE } from "../utils/workPeriod.js";
 
@@ -17,6 +17,16 @@ export function EntryForm({ initial, settings, onSave, onClose, entries = [] }) 
     try { return calcDay(form, settings); } catch { return null; }
   }, [form, settings]);
 
+  const vuteq = form.company === "WE" && isVuteqRoute(form.route);
+  function changeRoute(route) {
+    setForm(f => {
+      const wasVuteq = isVuteqRoute(f.route);
+      const nextVuteq = isVuteqRoute(route);
+      if (wasVuteq === nextVuteq) return {...f, route};
+      return {...f, route, daily: nextVuteq ? VUTEQ_DAILY : 15350, commute: nextVuteq ? 0 : 900, ...(nextVuteq ? {start:"", end:"", breakMinutes:0, breakStart:""} : {})};
+    });
+  }
+
   const conflict = form.dayType !== "yukyu" ? checkConflict(form, entries, initial?.id) : null;
   const isDobra = form.start === "05:45" && form.end === "03:45" && Number(form.breakMinutes) === 120;
 
@@ -29,11 +39,19 @@ export function EntryForm({ initial, settings, onSave, onClose, entries = [] }) 
 
   const duplicateLeave = form.company && entries.some(e=>e.id!==initial?.id && e.date===form.date && e.company===form.company && (e.dayType==="yukyu" || form.dayType==="yukyu"));
   const pintoAfterEnd = form.company === "Pinto" && form.date > PINTO_LAST_DAY;
-  const invalid = pintoAfterEnd || duplicateLeave || (!form.company && form.date >= "2026-12-14") || (form.company && form.date < "2026-12-14") || (form.dayType==="yukyu" && form.company && !(Number(form.yukyuPay)>0)) || !form.date || conflict?.duplicate || (form.dayType !== "yukyu" &&
+  const invalid = (vuteq && form.date > today) || pintoAfterEnd || duplicateLeave || (!form.company && form.date >= "2026-12-14") || (form.company && form.date < "2026-12-14") || (form.dayType==="yukyu" && form.company && !(Number(form.yukyuPay)>0)) || !form.date || conflict?.duplicate || (form.dayType !== "yukyu" &&
     (!form.start || !form.end || form.start === form.end || !(calc?.totalMin > 0))) ||
-    (form.company === "WE" && [form.daily, form.commute].some(v => v === "" || Number(v) < 0));
+    (form.company === "WE" && [vuteq ? VUTEQ_DAILY : form.daily, form.commute].some(v => v === "" || Number(v) < 0));
   function handleSave() {
-    onSave({ ...form, breakMinutes: Number(form.breakMinutes), id: initial?.id || Date.now().toString() });
+    const next = { ...form, breakMinutes: Number(form.breakMinutes), id: initial?.id || Date.now().toString() };
+    if (vuteq && form.dayType !== "yukyu") {
+      next.daily = VUTEQ_DAILY;
+      next.commute = Number(form.commute ?? 0);
+    }
+    if (form.company === "Pinto" && form.paymentStatus === "confirmed") {
+      next.note = String(form.note || "").split(" · ").filter(part => part !== PINTO_PENDING_NOTE).join(" · ");
+    }
+    onSave(next);
   }
 
   return (
@@ -51,7 +69,7 @@ export function EntryForm({ initial, settings, onSave, onClose, entries = [] }) 
             return <button key={company} className="rounded-xl py-2 text-xs"
               style={{background: active ? "var(--text)" : "var(--bg-elevated)", color: active ? "var(--bg)" : "var(--text)"}}
               onClick={() => setForm(f => ({...f, company, yukyuPay: undefined, start, end, breakMinutes, breakStart: "", dayType: "normal",
-                route: company === "WE" ? f.route : "", note: company === "Pinto" && !initial?.id && !f.note ? PINTO_PENDING_NOTE : f.note === PINTO_PENDING_NOTE && company !== "Pinto" ? "" : f.note,
+                route: company === "WE" ? f.route : "", paymentStatus: company === "Pinto" && f.company === "Pinto" ? f.paymentStatus : undefined, note: company === "Pinto" && !initial?.id && !f.note ? PINTO_PENDING_NOTE : f.note === PINTO_PENDING_NOTE && company !== "Pinto" ? "" : f.note,
                 daily: f.daily ?? 15350, commute: f.commute ?? 900 }))}>
               <strong className="block text-sm">{company || "Anterior"}</strong>
               {company ? start + "–" + end : "Personalizar"}
@@ -59,14 +77,26 @@ export function EntryForm({ initial, settings, onSave, onClose, entries = [] }) 
           })}
         </div>
         {form.company === "WE" && form.dayType !== "yukyu" ? <>
-          <Input label="Linha (vazio = Rodas)" value={form.route || ""} onChange={e => set("route", e.target.value)} placeholder="Outra linha" />
-          <div className="grid grid-cols-2 gap-3">
-            <Input label="Diária (¥)" type="number" min="0" value={form.daily ?? 15350} onChange={e => set("daily", e.target.value)} />
-            <Input label="Transporte (¥)" type="number" min="0" value={form.commute ?? 900} onChange={e => set("commute", e.target.value)} />
+          <Input label="Linha (vazio = Rodas)" value={form.route || ""} onChange={e => changeRoute(e.target.value)} placeholder="Rodas, Vuteq ou outra linha" />
+          <div className="flex gap-2">
+            <button type="button" className="rounded-lg px-3 py-2 text-xs" style={{background:"var(--bg-elevated)"}} onClick={()=>changeRoute("")}>Rodas</button>
+            <button type="button" className="rounded-lg px-3 py-2 text-xs" style={{background:"var(--bg-elevated)"}} onClick={()=>changeRoute("Vuteq")}>Vuteq</button>
           </div>
-          <p className="text-xs">A diária é fixa. Ajuste o valor se mudar a rota. Use a data de entrada.</p>
+          <div className="grid grid-cols-2 gap-3">
+            <Input label="Diária (¥)" type="number" min="0" value={vuteq ? VUTEQ_DAILY : form.daily ?? 15350} readOnly={vuteq} onChange={e => set("daily", e.target.value)} />
+            <Input label="Transporte (¥)" type="number" min="0" value={form.commute ?? (vuteq ? 0 : 900)} onChange={e => set("commute", e.target.value)} />
+          </div>
+          <p className="text-xs">{vuteq ? "¥9.500 por dia trabalhado. Informe transporte adicional apenas se confirmado. Use a data real de entrada." : "A diária é fixa. Ajuste o valor se mudar a rota. Use a data de entrada."}</p>
         </> : null}
-        {form.company === "Pinto" && <p className="text-xs">¥1.900/h · Histórico até 16/12/2026. Ajuste o horário e o intervalo abaixo.</p>}
+        {vuteq && form.date > today && <p className="text-xs" style={{color:"var(--warning)"}}>Registre somente dias já trabalhados.</p>}
+        {form.company === "Pinto" && <>
+          <p className="text-xs">¥1.900/h · Histórico até 16/12/2026. Ajuste o horário e o intervalo abaixo.</p>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={form.paymentStatus === "confirmed"} onChange={e => set("paymentStatus", e.target.checked ? "confirmed" : "pending")} />
+            Pagamento confirmado (incluir na previsão)
+          </label>
+          {calc?.paymentPending && <p className="text-xs" style={{color:"var(--warning)"}}>Pendente: {YEN(calc.pendingPay)} · fora da previsão. Horas preservadas.</p>}
+        </>}
         {pintoAfterEnd && <p className="text-xs" style={{color:"var(--warning)"}}>Último dia da Pinto: 16/12/2026. Selecione WE para lançar esta data.</p>}
         <div className="space-y-1.5">
           <label className="text-xs font-medium uppercase tracking-wide" style={{ color: "var(--text-muted)" }}>Tipo de Dia</label>

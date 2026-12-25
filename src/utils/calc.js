@@ -87,7 +87,27 @@ function calcNightMinutes(startMin, endMin, rules, breakStartMin, breakMins) {
   return Math.min(nightMins, shiftLen);
 }
 
+export const VUTEQ_DAILY = 9500;
+
+export function isVuteqRoute(route) {
+  return ["vuteq", "vutech", "vutec", "ビューテック"].includes(String(route || "").trim().toLowerCase());
+}
+
+// Historical work remains recorded. Only an explicit confirmation releases Pinto's pay.
+export function isPaymentPending(entry) {
+  return entry.company === "Pinto" && entry.paymentStatus !== "confirmed";
+}
+
 export function calcDay(entry, settings, monthlyOvertimeSoFar = 0, overrideSplit = null) {
+  const nominal = calcNominalDay(entry, settings, monthlyOvertimeSoFar, overrideSplit);
+  if (!isPaymentPending(entry)) return nominal;
+  return {
+    ...nominal, paymentPending: true, pendingPay: nominal.grossPay, nominal,
+    grossPay: 0, normalPay: 0, overtimePay: 0, nightPay: 0, holidayPay: 0, satSunPay: 0,
+  };
+}
+
+function calcNominalDay(entry, settings, monthlyOvertimeSoFar = 0, overrideSplit = null) {
   const rules = getRules(settings);
   const rate = entry.company === "Pinto" ? 1900 : settings.hourlyRate || 0;
 
@@ -119,8 +139,10 @@ export function calcDay(entry, settings, monthlyOvertimeSoFar = 0, overrideSplit
   const nightHours = nightMin / 60;
 
   if (entry.company === "WE") {
-    const daily = Number(entry.daily ?? 15350);
-    const commute = Number(entry.commute ?? 900);
+    const vuteq = isVuteqRoute(entry.route);
+    const daily = vuteq ? VUTEQ_DAILY : Number(entry.daily ?? 15350);
+    // Do not assume a second transport allowance when none was recorded.
+    const commute = Number(entry.commute ?? (vuteq ? 0 : 900));
     return {
       totalMin, totalHours, normalMin: totalMin, normalHours: totalHours,
       nightMin, nightHours, overtimeDailyMin: 0, overtimeHours: 0,
@@ -331,15 +353,15 @@ export function estimateDeductions(grossMonthly, settings) {
   const totalDeductions = deductions.reduce((a, d) => a + d.amount, 0);
   const netPay = Math.max(0, grossMonthly - totalDeductions);
 
-  return { deductions, totalDeductions, netPay, totalRate: totalDeductions / grossMonthly };
+  return { deductions, totalDeductions, netPay, totalRate: grossMonthly ? totalDeductions / grossMonthly : 0 };
 }
 
 export function workLabel(entry) {
-  return entry.company === "WE" && entry.route?.trim() ? "WE · " + entry.route.trim() : (entry.company || "Anterior");
+  return entry.company === "WE" && entry.route?.trim() ? "WE · " + (isVuteqRoute(entry.route) ? "Vuteq" : entry.route.trim()) : (entry.company || "Anterior");
 }
 
 export function workRouteKey(entry) {
-  return (entry.route?.trim() || "Rodas").toLocaleLowerCase("pt-BR");
+  return isVuteqRoute(entry.route) ? "vuteq" : (entry.route?.trim() || "Rodas").toLocaleLowerCase("pt-BR");
 }
 
 export function checkConflict(entry, entries, excludeId) {
@@ -372,9 +394,11 @@ export function companyTotals(entries, calcs) {
   const groups = new Map();
   entries.forEach((e, i) => {
     const name = workLabel(e);
-    const row = groups.get(name) || { name, minutes: 0, pay: 0, transport: 0 };
+    const row = groups.get(name) || { name, minutes: 0, pay: 0, transport: 0, pendingPay: 0, pendingCount: 0 };
     row.minutes += calcs[i].totalMin;
     row.pay += calcs[i].grossPay;
+    row.pendingPay += calcs[i].pendingPay || 0;
+    row.pendingCount += calcs[i].paymentPending ? 1 : 0;
     row.transport += calcs[i].commute || 0;
     groups.set(name, row);
   });
